@@ -1,0 +1,408 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import '../core/theme/app_theme.dart';
+import '../providers/providers.dart';
+
+class ProfileScreen extends ConsumerStatefulWidget {
+  const ProfileScreen({super.key});
+
+  @override
+  ConsumerState<ProfileScreen> createState() => _ProfileScreenState();
+}
+
+class _ProfileScreenState extends ConsumerState<ProfileScreen> {
+  bool _isEditing = false;
+  final _nameController = TextEditingController();
+  final _bioController = TextEditingController();
+
+  @override
+  void dispose() {
+    _nameController.dispose();
+    _bioController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final userAsync = ref.watch(currentUserProvider);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Profil'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.logout_rounded),
+            onPressed: () => _signOut(),
+          ),
+        ],
+      ),
+      body: userAsync.when(
+        data: (user) {
+          if (user == null) {
+            return const Center(child: Text('Giriş yapın'));
+          }
+
+          if (!_isEditing) {
+            _nameController.text = user.displayName;
+            _bioController.text = user.bio ?? '';
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(20),
+            children: [
+              // Avatar
+              Center(
+                child: Stack(
+                  children: [
+                    Container(
+                      width: 100,
+                      height: 100,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        gradient: AppTheme.primaryGradient,
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                AppTheme.accentPurple.withOpacity(0.3),
+                            blurRadius: 20,
+                            offset: const Offset(0, 8),
+                          ),
+                        ],
+                      ),
+                      child: Padding(
+                        padding: const EdgeInsets.all(3),
+                        child: CircleAvatar(
+                          radius: 47,
+                          backgroundColor: AppTheme.surfaceDark,
+                          backgroundImage: user.photoUrl != null
+                              ? CachedNetworkImageProvider(user.photoUrl!)
+                              : null,
+                          child: user.photoUrl == null
+                              ? Text(
+                                  user.displayName.isNotEmpty
+                                      ? user.displayName[0].toUpperCase()
+                                      : '?',
+                                  style: const TextStyle(
+                                    fontSize: 36,
+                                    fontWeight: FontWeight.w700,
+                                    color: AppTheme.textPrimary,
+                                  ),
+                                )
+                              : null,
+                        ),
+                      ),
+                    ),
+                    Positioned(
+                      bottom: 0,
+                      right: 0,
+                      child: GestureDetector(
+                        onTap: _uploadAvatar,
+                        child: Container(
+                          width: 32,
+                          height: 32,
+                          decoration: BoxDecoration(
+                            color: AppTheme.accentTeal,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: AppTheme.surfaceDark,
+                              width: 2,
+                            ),
+                          ),
+                          child: const Icon(
+                            Icons.camera_alt_rounded,
+                            size: 16,
+                            color: Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 20),
+
+              // Name & Email
+              Center(
+                child: Text(
+                  user.displayName,
+                  style: const TextStyle(
+                    fontSize: 22,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Center(
+                child: Text(
+                  user.email,
+                  style: const TextStyle(
+                    fontSize: 14,
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Trust Score Card
+              _buildTrustCard(user.trustScore, user.trustLevel, user.trustStars),
+              const SizedBox(height: 16),
+
+              // Stats
+              _buildStatsRow(user.completedReviews, user.createdListings,
+                  user.walletBalance),
+              const SizedBox(height: 24),
+
+              // Edit Form
+              Container(
+                padding: const EdgeInsets.all(20),
+                decoration: AppTheme.glassDecoration(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        const Text(
+                          'Profil Bilgileri',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: AppTheme.textPrimary,
+                          ),
+                        ),
+                        TextButton(
+                          onPressed: () {
+                            if (_isEditing) {
+                              _saveProfile();
+                            }
+                            setState(() => _isEditing = !_isEditing);
+                          },
+                          child: Text(_isEditing ? 'Kaydet' : 'Düzenle'),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _nameController,
+                      enabled: _isEditing,
+                      decoration: const InputDecoration(
+                        labelText: 'Ad Soyad',
+                        prefixIcon: Icon(Icons.person_outline, size: 20),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    TextField(
+                      controller: _bioController,
+                      enabled: _isEditing,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'Hakkımda',
+                        hintText: 'Kendinizi tanıtın...',
+                        alignLabelWithHint: true,
+                        prefixIcon: Padding(
+                          padding: EdgeInsets.only(bottom: 40),
+                          child: Icon(Icons.info_outline, size: 20),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 80),
+            ],
+          );
+        },
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (e, _) => Center(child: Text('Hata: $e')),
+      ),
+    );
+  }
+
+  Widget _buildTrustCard(int score, String level, int stars) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: [
+            AppTheme.accentOrange.withOpacity(0.15),
+            AppTheme.accentOrange.withOpacity(0.05),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppTheme.accentOrange.withOpacity(0.15)),
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: 50,
+            height: 50,
+            decoration: BoxDecoration(
+              color: AppTheme.accentOrange.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Center(
+              child: Text(
+                '$score',
+                style: const TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.accentOrange,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Güvenilirlik: $level',
+                style: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Row(
+                children: List.generate(
+                  3,
+                  (i) => Icon(
+                    i < stars ? Icons.star_rounded : Icons.star_outline_rounded,
+                    color: AppTheme.accentOrange,
+                    size: 18,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStatsRow(int reviews, int listings, double balance) {
+    return Row(
+      children: [
+        _buildStatCard('Reviews', '$reviews', AppTheme.accentTeal),
+        const SizedBox(width: 10),
+        _buildStatCard('İlanlar', '$listings', AppTheme.accentPurple),
+        const SizedBox(width: 10),
+        _buildStatCard('Bakiye', '₺${balance.toStringAsFixed(0)}', AppTheme.accentGreen),
+      ],
+    );
+  }
+
+  Widget _buildStatCard(String label, String value, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: AppTheme.glassDecoration(borderRadius: 12),
+        child: Column(
+          children: [
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.w700,
+                color: color,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              label,
+              style: const TextStyle(
+                fontSize: 11,
+                color: AppTheme.textMuted,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _uploadAvatar() async {
+    try {
+      final file = await ref.read(storageServiceProvider).pickImage();
+      if (file == null) return;
+
+      final user = ref.read(currentUserProvider).value;
+      if (user == null) return;
+
+      final url =
+          await ref.read(storageServiceProvider).uploadAvatar(user.uid, file);
+
+      await ref
+          .read(authServiceProvider)
+          .updateProfile(uid: user.uid, photoUrl: url);
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil fotoğrafı güncellendi! ✅')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _saveProfile() async {
+    try {
+      final user = ref.read(currentUserProvider).value;
+      if (user == null) return;
+
+      await ref.read(authServiceProvider).updateProfile(
+            uid: user.uid,
+            displayName: _nameController.text.trim(),
+            bio: _bioController.text.trim(),
+          );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Profil güncellendi! ✅')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
+  }
+
+  Future<void> _signOut() async {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Çıkış Yap'),
+        content: const Text('Çıkış yapmak istediğinize emin misiniz?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('İptal'),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              await ref.read(authServiceProvider).signOut();
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (mounted) context.go('/auth');
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppTheme.accentRed,
+            ),
+            child: const Text('Çıkış Yap'),
+          ),
+        ],
+      ),
+    );
+  }
+}

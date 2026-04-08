@@ -1,0 +1,253 @@
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:google_sign_in/google_sign_in.dart';
+import 'package:firebase_database/firebase_database.dart';
+import 'package:flutter/foundation.dart';
+import '../models/user_model.dart';
+import '../core/constants.dart';
+
+class AuthService {
+  final FirebaseAuth _auth = FirebaseAuth.instance;
+  final FirebaseDatabase _db = FirebaseDatabase.instance;
+
+  User? get currentUser => _auth.currentUser;
+  Stream<User?> get authStateChanges => _auth.authStateChanges();
+
+  // Email/Password Sign Up
+  Future<UserModel> signUpWithEmail({
+    required String email,
+    required String password,
+    required String displayName,
+  }) async {
+    final credential = await _auth.createUserWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+
+    await credential.user?.updateDisplayName(displayName);
+
+    final userModel = UserModel(
+      uid: credential.user!.uid,
+      email: email,
+      displayName: displayName,
+      createdAt: DateTime.now(),
+      lastLoginAt: DateTime.now(),
+    );
+
+    await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(credential.user!.uid)
+        .set(userModel.toMap());
+
+    return userModel;
+  }
+
+  // Email/Password Sign In
+  Future<UserModel> signInWithEmail({
+    required String email,
+    required String password,
+  }) async {
+    final credential = await _auth.signInWithEmailAndPassword(
+      email: email,
+      password: password,
+    );
+
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(credential.user!.uid)
+        .get();
+
+    if (snapshot.exists) {
+      await snapshot.ref.update({
+        'lastLoginAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
+    }
+
+    // If user doc doesn't exist, create it
+    final userModel = UserModel(
+      uid: credential.user!.uid,
+      email: email,
+      displayName: credential.user!.displayName ?? email.split('@')[0],
+      photoUrl: credential.user!.photoURL,
+      createdAt: DateTime.now(),
+      lastLoginAt: DateTime.now(),
+    );
+
+    await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(credential.user!.uid)
+        .set(userModel.toMap());
+
+    return userModel;
+  }
+
+  // Google Sign In
+  Future<UserModel> signInWithGoogle() async {
+    UserCredential userCredential;
+
+    if (kIsWeb) {
+      userCredential = await _auth.signInWithPopup(GoogleAuthProvider());
+    } else {
+      final googleSignIn = GoogleSignIn();
+      final googleUser = await googleSignIn.signIn();
+      if (googleUser == null) throw Exception('Google Sign In iptal edildi');
+
+      final googleAuth = await googleUser.authentication;
+      final credential = GoogleAuthProvider.credential(
+        accessToken: googleAuth.accessToken,
+        idToken: googleAuth.idToken,
+      );
+
+      userCredential = await _auth.signInWithCredential(credential);
+    }
+
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(userCredential.user!.uid)
+        .get();
+
+    if (snapshot.exists) {
+      await snapshot.ref.update({
+        'lastLoginAt': DateTime.now().millisecondsSinceEpoch,
+        'photoUrl': userCredential.user!.photoURL,
+      });
+      return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
+    }
+
+    final userModel = UserModel(
+      uid: userCredential.user!.uid,
+      email: userCredential.user!.email ?? '',
+      displayName: userCredential.user!.displayName ?? 'Kullanıcı',
+      photoUrl: userCredential.user!.photoURL,
+      createdAt: DateTime.now(),
+      lastLoginAt: DateTime.now(),
+    );
+
+    await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(userCredential.user!.uid)
+        .set(userModel.toMap());
+
+    return userModel;
+  }
+
+  // Apple Sign In
+  Future<UserModel> signInWithApple() async {
+    UserCredential userCredential;
+    final appleProvider = OAuthProvider('apple.com');
+
+    appleProvider.addScope('email');
+    appleProvider.addScope('name');
+
+    if (kIsWeb) {
+      userCredential = await _auth.signInWithPopup(appleProvider);
+    } else {
+      userCredential = await _auth.signInWithProvider(appleProvider);
+    }
+
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(userCredential.user!.uid)
+        .get();
+
+    if (snapshot.exists) {
+      await snapshot.ref.update({
+        'lastLoginAt': DateTime.now().millisecondsSinceEpoch,
+      });
+      return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
+    }
+
+    final userModel = UserModel(
+      uid: userCredential.user!.uid,
+      email: userCredential.user!.email ?? '',
+      displayName: userCredential.user!.displayName ?? 'Apple Kullanıcısı',
+      photoUrl: userCredential.user!.photoURL,
+      createdAt: DateTime.now(),
+      lastLoginAt: DateTime.now(),
+    );
+
+    await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(userCredential.user!.uid)
+        .set(userModel.toMap());
+
+    return userModel;
+  }
+
+  // Fallback for Redirects
+  Future<void> createMissingUser(User firebaseUser) async {
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(firebaseUser.uid)
+        .get();
+
+    if (!snapshot.exists) {
+      final userModel = UserModel(
+        uid: firebaseUser.uid,
+        email: firebaseUser.email ?? '',
+        displayName: firebaseUser.displayName ?? 'Kullanıcı',
+        photoUrl: firebaseUser.photoURL,
+        createdAt: DateTime.now(),
+        lastLoginAt: DateTime.now(),
+      );
+      await _db
+          .ref()
+          .child(AppConstants.usersCollection)
+          .child(firebaseUser.uid)
+          .set(userModel.toMap());
+    }
+  }
+
+  Future<void> resetPassword(String email) async {
+    await _auth.sendPasswordResetEmail(email: email);
+  }
+
+  Future<void> signOut() async {
+    if (!kIsWeb) {
+      try {
+        await GoogleSignIn().signOut();
+      } catch (_) {}
+    }
+    await _auth.signOut();
+  }
+
+  Future<UserModel?> getUserModel(String uid) async {
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(uid)
+        .get();
+    if (snapshot.exists) {
+      return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
+    }
+    return null;
+  }
+
+  Future<void> updateProfile({
+    required String uid,
+    String? displayName,
+    String? bio,
+    String? photoUrl,
+  }) async {
+    final updates = <String, dynamic>{};
+    if (displayName != null) updates['displayName'] = displayName;
+    if (bio != null) updates['bio'] = bio;
+    if (photoUrl != null) updates['photoUrl'] = photoUrl;
+
+    if (updates.isNotEmpty) {
+      await _db
+          .ref()
+          .child(AppConstants.usersCollection)
+          .child(uid)
+          .update(updates);
+    }
+  }
+}

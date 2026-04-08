@@ -1,0 +1,149 @@
+import 'dart:async';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import '../models/user_model.dart';
+import '../models/listing_model.dart';
+import '../models/review_model.dart';
+import '../services/auth_service.dart';
+import '../services/database_service.dart';
+import '../services/storage_service.dart';
+
+// ============ SERVICES ============
+
+final authServiceProvider = Provider<AuthService>((ref) => AuthService());
+final databaseServiceProvider =
+    Provider<DatabaseService>((ref) => DatabaseService());
+final storageServiceProvider =
+    Provider<StorageService>((ref) => StorageService());
+
+// ============ AUTH ============
+
+final authStateProvider = StreamProvider<User?>((ref) {
+  return ref.read(authServiceProvider).authStateChanges;
+});
+
+final currentUserProvider = StateNotifierProvider<CurrentUserNotifier, AsyncValue<UserModel?>>((ref) {
+  return CurrentUserNotifier(ref);
+});
+
+class CurrentUserNotifier extends StateNotifier<AsyncValue<UserModel?>> {
+  final Ref _ref;
+  StreamSubscription? _subscription;
+
+  CurrentUserNotifier(this._ref) : super(const AsyncValue.loading()) {
+    // Initial fetch sync
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      _listenToUser(user.uid);
+    } else {
+      state = const AsyncValue.data(null);
+    }
+
+    _ref.listen(authStateProvider, (previous, next) {
+      next.whenData((user) {
+        if (user != null) {
+          _listenToUser(user.uid);
+        } else {
+          _subscription?.cancel();
+          state = const AsyncValue.data(null);
+        }
+      });
+    });
+  }
+
+  void _listenToUser(String uid) {
+    _subscription?.cancel();
+    _subscription = _ref
+        .read(databaseServiceProvider)
+        .getUserStream(uid)
+        .listen(
+      (user) async {
+        if (user == null) {
+          // Self-healing: if auth user exists but RTDB doc is missing, create it
+          final firebaseUser = FirebaseAuth.instance.currentUser;
+          if (firebaseUser != null && firebaseUser.uid == uid) {
+            await _ref.read(authServiceProvider).createMissingUser(firebaseUser);
+          } else {
+            state = const AsyncValue.data(null);
+          }
+        } else {
+          state = AsyncValue.data(user);
+        }
+      },
+      onError: (e) => state = AsyncValue.error(e, StackTrace.current),
+    );
+  }
+
+  Future<void> refresh() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      _listenToUser(user.uid);
+    }
+  }
+
+  @override
+  void dispose() {
+    _subscription?.cancel();
+    super.dispose();
+  }
+}
+
+// ============ LISTINGS ============
+
+final activeListingsProvider = StreamProvider<List<ListingModel>>((ref) {
+  return ref.read(databaseServiceProvider).getActiveListings();
+});
+
+final myListingsProvider = StreamProvider<List<ListingModel>>((ref) {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return Stream.value([]);
+  return ref.read(databaseServiceProvider).getListingsByOwner(user.uid);
+});
+
+final listingDetailProvider =
+    FutureProvider.family<ListingModel?, String>((ref, listingId) async {
+  return await ref.read(databaseServiceProvider).getListing(listingId);
+});
+
+final filteredListingsProvider = StreamProvider.family<List<ListingModel>, ReviewPlatform?>((ref, platform) {
+  if (platform == null) {
+    return ref.read(databaseServiceProvider).getActiveListings();
+  }
+  return ref.read(databaseServiceProvider).getListingsByPlatform(platform);
+});
+
+// ============ REVIEWS ============
+
+final listingReviewsProvider =
+    FutureProvider.family<List<ReviewModel>, String>((ref, listingId) async {
+  return await ref.read(databaseServiceProvider).getReviewsForListingFuture(listingId);
+});
+
+final myReviewsProvider = StreamProvider<List<ReviewModel>>((ref) {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return Stream.value([]);
+  return ref.read(databaseServiceProvider).getReviewsByReviewer(user.uid);
+});
+
+final pendingApprovalsProvider = StreamProvider<List<ReviewModel>>((ref) {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return Stream.value([]);
+  return ref
+      .read(databaseServiceProvider)
+      .getPendingReviewsForOwner(user.uid);
+});
+
+// ============ WALLET ============
+
+final userTransactionsProvider =
+    StreamProvider<List<WalletTransaction>>((ref) {
+  final user = FirebaseAuth.instance.currentUser;
+  if (user == null) return Stream.value([]);
+  return ref.read(databaseServiceProvider).getUserTransactions(user.uid);
+});
+
+// ============ UI STATE ============
+
+final selectedPlatformFilterProvider = StateProvider<ReviewPlatform?>((ref) => null);
+
+final selectedTabIndexProvider = StateProvider<int>((ref) => 0);
