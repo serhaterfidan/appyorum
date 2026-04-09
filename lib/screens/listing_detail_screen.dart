@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
 import '../models/listing_model.dart';
 import '../models/review_model.dart';
@@ -211,6 +212,62 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               ),
             ],
           ),
+          // App Link Button
+          if (listing.appUrl.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    AppTheme.accentTeal.withOpacity(0.2),
+                    AppTheme.accentPurple.withOpacity(0.2),
+                  ],
+                ),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppTheme.accentTeal.withOpacity(0.3)),
+              ),
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _openAppUrl(listing.appUrl),
+                  borderRadius: BorderRadius.circular(12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Icon(
+                        listing.platform == ReviewPlatform.googlePlay
+                            ? Icons.android
+                            : listing.platform == ReviewPlatform.appStore
+                                ? Icons.apple
+                                : Icons.map_rounded,
+                        color: AppTheme.accentTeal,
+                        size: 20,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        listing.platform == ReviewPlatform.googleMaps
+                            ? 'Maps\'te Aç'
+                            : 'Mağazada Aç',
+                        style: const TextStyle(
+                          color: AppTheme.accentTeal,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(width: 6),
+                      const Icon(
+                        Icons.open_in_new_rounded,
+                        color: AppTheme.accentTeal,
+                        size: 16,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -400,6 +457,27 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         ),
       ),
     );
+  }
+
+  Future<void> _openAppUrl(String url) async {
+    final uri = Uri.parse(url);
+    try {
+      if (await canLaunchUrl(uri)) {
+        await launchUrl(uri, mode: LaunchMode.externalApplication);
+      } else {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Link açılamadı')),
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
   }
 
   void _showAcceptDialog(ListingModel listing) {
@@ -720,29 +798,37 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
   Future<void> _uploadScreenshot(ReviewModel review) async {
     setState(() => _isSubmitting = true);
     try {
-      final file = await ref.read(storageServiceProvider).pickImage();
+      final storageService = ref.read(storageServiceProvider);
+      final file = await storageService.pickImage();
       if (file == null) {
         setState(() => _isSubmitting = false);
         return;
       }
 
-      final url = await ref
-          .read(storageServiceProvider)
-          .uploadScreenshot(review.id, file);
+      // Show uploading indicator
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ekran görüntüsü yükleniyor...')),
+        );
+      }
+
+      final url = await storageService.uploadScreenshot(review.id, file);
 
       await ref
           .read(databaseServiceProvider)
           .submitReview(review.id, url);
 
       if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Ekran görüntüsü yüklendi! ✅')),
         );
       }
     } catch (e) {
       if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e')),
+          SnackBar(content: Text('Yükleme hatası: $e')),
         );
       }
     } finally {

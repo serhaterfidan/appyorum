@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
@@ -33,9 +34,23 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     );
     _controller.forward();
 
-    Future.delayed(const Duration(seconds: 2), () {
-      if (mounted) context.go('/');
-    });
+    _handleRedirectAndNavigate();
+  }
+
+  Future<void> _handleRedirectAndNavigate() async {
+    try {
+      // Apple Sign-In redirect sonucunu kontrol et (web)
+      final result = await FirebaseAuth.instance.getRedirectResult();
+      if (result.user != null) {
+        // Redirect ile giriş yapılmış, kullanıcı kaydını oluştur
+        await ref.read(authServiceProvider).createMissingUser(result.user!);
+      }
+    } catch (e) {
+      debugPrint('Redirect result check error: $e');
+    }
+
+    await Future.delayed(const Duration(seconds: 2));
+    if (mounted) context.go('/');
   }
 
   @override

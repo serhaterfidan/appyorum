@@ -145,7 +145,21 @@ class AuthService {
     appleProvider.addScope('name');
 
     if (kIsWeb) {
-      userCredential = await _auth.signInWithPopup(appleProvider);
+      // Web'de önce popup dene, başarısız olursa redirect yap
+      try {
+        userCredential = await _auth.signInWithPopup(appleProvider);
+      } catch (popupError) {
+        debugPrint('Apple popup sign-in failed, trying redirect: $popupError');
+        // Redirect yöntemiyle giriş dene
+        await _auth.signInWithRedirect(appleProvider);
+        // Redirect sonrası getRedirectResult ile sonucu al
+        userCredential = await _auth.getRedirectResult().then((result) {
+          if (result.user == null) {
+            throw Exception('Apple ile giriş iptal edildi');
+          }
+          return result;
+        });
+      }
     } else {
       userCredential = await _auth.signInWithProvider(appleProvider);
     }

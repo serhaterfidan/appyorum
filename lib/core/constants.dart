@@ -1,7 +1,7 @@
 class AppConstants {
   // App
   static const String appName = 'AppYorum';
-  static const String appTagline = 'Yorum Yap, Para Kazan';
+  static const String appTagline = 'İlan ver, yorumla, para kazan';
   
   // Commission
   static const double commissionRate = 0.15; // %15

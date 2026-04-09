@@ -28,7 +28,7 @@ class AppYorum extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp.router(
-      title: 'AppYorum - Yorum Yap, Para Kazan',
+      title: 'AppYorum - İlan ver, yorumla, para kazan',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.darkTheme,
       routerConfig: router,

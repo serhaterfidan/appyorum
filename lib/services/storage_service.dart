@@ -52,24 +52,36 @@ class StorageService {
 
   // Upload screenshot
   Future<String> uploadScreenshot(String reviewId, XFile file) async {
-    final ref = _storage
-        .ref()
-        .child(AppConstants.screenshotsPath)
-        .child('$reviewId.jpg');
-    
-    if (kIsWeb) {
-      await ref.putData(
-        await file.readAsBytes(),
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-    } else {
-      await ref.putFile(
-        File(file.path),
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-    }
+    try {
+      final fileName = '${reviewId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
+      final ref = _storage
+          .ref()
+          .child(AppConstants.screenshotsPath)
+          .child(fileName);
+      
+      debugPrint('Uploading screenshot for review: $reviewId');
+      
+      if (kIsWeb) {
+        final bytes = await file.readAsBytes();
+        debugPrint('Screenshot bytes length: ${bytes.length}');
+        await ref.putData(
+          bytes,
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
+      } else {
+        await ref.putFile(
+          File(file.path),
+          SettableMetadata(contentType: 'image/jpeg'),
+        );
+      }
 
-    return await ref.getDownloadURL();
+      final downloadUrl = await ref.getDownloadURL();
+      debugPrint('Screenshot uploaded successfully: $downloadUrl');
+      return downloadUrl;
+    } catch (e) {
+      debugPrint('Screenshot upload error: $e');
+      rethrow;
+    }
   }
 
   // Delete file
