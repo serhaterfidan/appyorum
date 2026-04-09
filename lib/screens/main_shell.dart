@@ -80,16 +80,17 @@ class MainShell extends StatelessWidget {
                       child: Stack(
                         children: [
                           child,
-                          Positioned(
-                            bottom: 32,
-                            right: 32,
-                            child: FloatingActionButton.extended(
-                              onPressed: () => context.push('/create-listing'),
-                              backgroundColor: AppTheme.accentTeal,
-                              icon: const Icon(Icons.add_rounded, color: AppTheme.primaryDark, size: 24),
-                              label: const Text('İlan Ver', style: TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold)),
+                          if (index == 0 || index == 1)
+                            Positioned(
+                              bottom: 32,
+                              right: 32,
+                              child: FloatingActionButton.extended(
+                                onPressed: () => context.push('/create-listing'),
+                                backgroundColor: AppTheme.accentTeal,
+                                icon: const Icon(Icons.add_rounded, color: AppTheme.primaryDark, size: 24),
+                                label: const Text('İlan Ver', style: TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold)),
+                              ),
                             ),
-                          ),
                         ],
                       ),
                     ),
@@ -146,12 +147,14 @@ class MainShell extends StatelessWidget {
               ),
             ),
           ),
-          floatingActionButton: FloatingActionButton.extended(
-            onPressed: () => context.push('/create-listing'),
-            backgroundColor: AppTheme.accentTeal,
-            icon: const Icon(Icons.add_rounded, color: AppTheme.primaryDark, size: 24),
-            label: const Text('İlan Ver', style: TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold)),
-          ),
+          floatingActionButton: (index == 0 || index == 1)
+              ? FloatingActionButton.extended(
+                  onPressed: () => context.push('/create-listing'),
+                  backgroundColor: AppTheme.accentTeal,
+                  icon: const Icon(Icons.add_rounded, color: AppTheme.primaryDark, size: 24),
+                  label: const Text('İlan Ver', style: TextStyle(color: AppTheme.primaryDark, fontWeight: FontWeight.bold)),
+                )
+              : null,
         );
       },
     );
