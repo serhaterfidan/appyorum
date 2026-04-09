@@ -104,7 +104,7 @@ class _SplashScreenState extends State<SplashScreen>
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Yorum Yap, Para Kazan',
+                        'Gerçek İnceleme Pazaryeri',
                         style: TextStyle(
                           fontSize: 16,
                           color: AppTheme.textSecondary.withOpacity(0.8),

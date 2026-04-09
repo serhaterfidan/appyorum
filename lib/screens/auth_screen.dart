@@ -142,7 +142,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                           _buildHeader(),
                           const SizedBox(height: 32),
                           const Text(
-                            'Yorumlarınla\nKazancını Katla',
+                            'Uygulamanı Zirveye Taşı\nveya Yorum Yaparak Kazan!',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 32,
@@ -151,13 +151,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                               height: 1.2,
                             ),
                           ),
-                          const SizedBox(height: 16),
-                          const Text(
-                            'Sende uygulamaları değerlendir,\nhemen kazanmaya başla!',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: 16,
-                              color: AppTheme.textSecondary,
+                          const SizedBox(height: 24),
+                          const Padding(
+                            padding: EdgeInsets.symmetric(horizontal: 48),
+                            child: Text(
+                              'AppYorum; uygulama yayıncılarıyla gerçek ve onaylı kullanıcıları buluşturan güvenilir pazaryeridir.\n\nSadece gerçek cihazlardan yapılan organik değerlendirmelerle mağaza sıralamanı yükselt veya değerli yorumlarınla anında gelir elde et.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 16,
+                                color: AppTheme.textSecondary,
+                                height: 1.5,
+                              ),
                             ),
                           ),
                         ],
@@ -237,7 +241,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
         ),
         const SizedBox(height: 4),
         const Text(
-          'Yorum Yap, Para Kazan',
+          'Gerçek İnceleme Pazaryeri',
           style: TextStyle(
             fontSize: 14,
             color: AppTheme.textSecondary,
