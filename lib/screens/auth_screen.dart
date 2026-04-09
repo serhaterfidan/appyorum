@@ -142,7 +142,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                           _buildHeader(),
                           const SizedBox(height: 32),
                           const Text(
-                            'Uygulamanı Zirveye Taşı,\nYorum Yaparak Kazan!',
+                            'Uygulamanı Zirveye Taşı,\nDeğerlendirerek Para Kazan!',
                             textAlign: TextAlign.center,
                             style: TextStyle(
                               fontSize: 32,
