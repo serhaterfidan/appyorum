@@ -3,14 +3,14 @@ import '../core/theme/app_theme.dart';
 
 class PlatformFilterChip extends StatelessWidget {
   final String label;
-  final String emoji;
+  final Widget? icon;
   final bool isSelected;
   final VoidCallback onTap;
 
   const PlatformFilterChip({
     super.key,
     required this.label,
-    required this.emoji,
+    this.icon,
     required this.isSelected,
     required this.onTap,
   });
@@ -39,8 +39,10 @@ class PlatformFilterChip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(emoji, style: const TextStyle(fontSize: 14)),
-              const SizedBox(width: 6),
+              if (icon != null) ...[
+                icon!,
+                const SizedBox(width: 6),
+              ],
               Text(
                 label,
                 style: TextStyle(

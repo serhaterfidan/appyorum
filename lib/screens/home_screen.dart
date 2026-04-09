@@ -151,15 +151,15 @@ class HomeScreen extends ConsumerWidget {
         children: [
           PlatformFilterChip(
             label: 'Tümü',
-            emoji: '🔥',
+            icon: null,
             isSelected: selected == null,
             onTap: () =>
                 ref.read(selectedPlatformFilterProvider.notifier).state = null,
           ),
           ...ReviewPlatform.values.map((platform) {
             return PlatformFilterChip(
-              label: platform.displayName.split(' ').first,
-              emoji: platform.emoji,
+              label: platform.displayName,
+              icon: platform.buildIcon(size: 14),
               isSelected: selected == platform,
               onTap: () => ref
                   .read(selectedPlatformFilterProvider.notifier)

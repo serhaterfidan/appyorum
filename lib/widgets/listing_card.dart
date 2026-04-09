@@ -37,10 +37,7 @@ class ListingCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Center(
-                    child: Text(
-                      listing.platform.emoji,
-                      style: const TextStyle(fontSize: 22),
-                    ),
+                    child: listing.platform.buildIcon(size: 24),
                   ),
                 ),
                 const SizedBox(width: 12),

@@ -313,10 +313,10 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(platform.emoji, style: const TextStyle(fontSize: 16)),
+                platform.buildIcon(size: 18),
                 const SizedBox(width: 6),
                 Text(
-                  platform.displayName.split(' ').first,
+                  platform.displayName,
                   style: TextStyle(
                     color: isSelected
                         ? AppTheme.accentTeal

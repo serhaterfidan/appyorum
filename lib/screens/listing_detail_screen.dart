@@ -150,10 +150,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   color: AppTheme.accentTeal.withOpacity(0.15),
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  listing.platform.emoji,
-                  style: const TextStyle(fontSize: 28),
-                ),
+                child: listing.platform.buildIcon(size: 28),
               ),
               const SizedBox(width: 12),
               Expanded(

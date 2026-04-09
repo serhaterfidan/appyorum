@@ -265,8 +265,7 @@ class DashboardScreen extends ConsumerWidget {
             borderRadius: BorderRadius.circular(10),
           ),
           child: Center(
-            child: Text(listing.platform.emoji,
-                style: const TextStyle(fontSize: 20)),
+            child: listing.platform.buildIcon(size: 22),
           ),
         ),
         title: Text(

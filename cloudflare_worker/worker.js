@@ -19,7 +19,7 @@ export default {
   async fetch(request, env, ctx) {
     // 1. Gelen GET/POST isteğine göre basit bir tetikleme yapacağız.
     // İleride bu worker'ı Cron Triggers ile (her 1 dakikada bir otomatik) çalıştırabilirsiniz.
-    
+
     try {
       const result = await processPendingDeposits(env);
       return new Response(JSON.stringify({ status: 'success', data: result }), {
@@ -39,12 +39,12 @@ export default {
 async function processPendingDeposits(env) {
   const MASTER_WALLET = env.MASTER_WALLET;
   const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955'; // BSC ağındaki standart Tether (USDT) sözleşme adresi
-  
+
   // 1. Firebase'den "bekleyen" (pending) ödeme niyetlerini çek
   const intentsUrl = `${env.FIREBASE_DB_URL}/deposit_intents.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
   const intentsResponse = await fetch(intentsUrl);
   const intentsData = await intentsResponse.json();
-  
+
   if (!intentsData) {
     return "Bekleyen ödeme emri yok.";
   }
@@ -64,19 +64,19 @@ async function processPendingDeposits(env) {
   // 3. Eşleştirme Motoru (Fractional Matching)
   for (const [intentId, intent] of Object.entries(intentsData)) {
     // intent.exactAmountUsdt -> 10.1234
-    
+
     // İşlemleri dön: Bize gelen (to === MASTER_WALLET) ve değer olarak eşleşen var mı?
     for (const tx of transactions) {
       if (tx.to.toLowerCase() === MASTER_WALLET.toLowerCase()) {
-        
+
         // BscScan'de USDT 18 küsüratlıdır (decimals=18).
         // Örnek: "10123400000000000000" => 10.1234
         const receivedUsdtValueStr = tx.value;
         const receivedUsdtParsed = parseFloat(receivedUsdtValueStr) / 1e18;
-        
+
         // Eğer 10.1234 === 10.1234 ise: (Float hassasiyetini korumak için epsilon sınaması)
         if (Math.abs(receivedUsdtParsed - intent.exactAmountUsdt) < 0.00001) {
-            
+
           // EŞLEŞME BAŞARILI!
           await completeDeposit(env, intentId, intent, tx.hash);
           matchedCount++;
@@ -94,7 +94,7 @@ async function completeDeposit(env, intentId, intentData, txHash) {
   const updateIntentUrl = `${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`;
   await fetch(updateIntentUrl, {
     method: 'PATCH',
-    body: JSON.stringify({ 
+    body: JSON.stringify({
       status: 'completed',
       txHash: txHash,
       updatedAt: Date.now()
@@ -106,8 +106,8 @@ async function completeDeposit(env, intentId, intentData, txHash) {
   const userUrl = `${env.FIREBASE_DB_URL}/users/${intentData.userId}.json?auth=${env.FIREBASE_SECRET}`;
   const userRes = await fetch(userUrl);
   const user = await userRes.json();
-  
-  if(user) {
+
+  if (user) {
     const newBalance = (user.walletBalance || 0) + intentData.amountTry;
     await fetch(userUrl, {
       method: 'PATCH',

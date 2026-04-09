@@ -22,6 +22,37 @@ class DatabaseService {
     });
   }
 
+  Future<void> createWithdrawRequest(
+      String userId, double amountTry, String bep20Address) async {
+    final intentRef = _db.ref().child(AppConstants.withdrawRequestsCollection).push();
+    await intentRef.set({
+      'userId': userId,
+      'amountTry': amountTry,
+      'bep20Address': bep20Address,
+      'status': 'pending',
+      'createdAt': ServerValue.timestamp,
+    });
+    
+    // Decrease user wallet balance directly so they can't withdraw twice
+    final userRef = _db.ref().child(AppConstants.usersCollection).child(userId);
+    final userSnap = await userRef.child('walletBalance').get();
+    final currentBalance = (userSnap.value as num?)?.toDouble() ?? 0.0;
+    final newBalance = currentBalance - amountTry;
+    await userRef.update({'walletBalance': newBalance});
+
+    // Add a WalletTransaction for history
+    final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
+    await txRef.set({
+      'userId': userId,
+      'amount': -amountTry,
+      'balanceAfter': newBalance,
+      'type': TransactionType.withdrawal.name,
+      'createdAt': ServerValue.timestamp,
+      'description': 'Çekim Talebi Alındı',
+      'relatedId': intentRef.key,
+    });
+  }
+
   // ============ LISTINGS ============
 
   Future<String> createListing(ListingModel listing) async {

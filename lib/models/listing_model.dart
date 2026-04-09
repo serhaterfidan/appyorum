@@ -1,13 +1,21 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 
 enum ReviewPlatform {
-  appStore('Apple App Store', '🍎'),
-  googlePlay('Google Play Store', '🤖'),
-  googleMaps('Google Maps', '📍');
+  appStore('Apple', '🍎', Icons.apple),
+  googlePlay('Google Play', '🤖', Icons.android),
+  googleMaps('Google Maps', '📍', null);
 
   final String displayName;
   final String emoji;
-  const ReviewPlatform(this.displayName, this.emoji);
+  final IconData? iconData;
+  const ReviewPlatform(this.displayName, this.emoji, this.iconData);
+
+  Widget buildIcon({double size = 16}) {
+    if (iconData != null) {
+      return Icon(iconData, size: size + 2, color: this == googlePlay ? const Color(0xFFa4c639) : Colors.white);
+    }
+    return Text(emoji, style: TextStyle(fontSize: size));
+  }
 }
 
 enum ListingStatus {

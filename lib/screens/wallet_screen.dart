@@ -8,6 +8,7 @@ import '../models/review_model.dart';
 import '../providers/providers.dart';
 import 'package:intl/intl.dart';
 import '../core/constants.dart';
+import '../services/email_service.dart';
 
 class WalletScreen extends ConsumerStatefulWidget {
   const WalletScreen({super.key});
@@ -526,6 +527,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   void _showWithdrawDialog(double balance) {
     final withdrawController = TextEditingController();
+    final walletController = TextEditingController();
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -534,8 +536,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              'Kullanılabilir bakiye: ₺${balance.toStringAsFixed(2)}',
-              style: const TextStyle(color: AppTheme.textSecondary),
+              'Minimum Çekim: \$${AppConstants.minWithdrawUsdt.toStringAsFixed(0)} (₺${AppConstants.minWithdrawTry.toStringAsFixed(0)})\nKullanılabilir Bakiye: ₺${balance.toStringAsFixed(2)}',
+              style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
             ),
             const SizedBox(height: 12),
             TextField(
@@ -543,6 +545,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
               decoration: const InputDecoration(
                 labelText: 'Çekim Tutarı (₺)',
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: walletController,
+              decoration: const InputDecoration(
+                labelText: 'Binance USDT (BEP20) Adresiniz',
+                prefixIcon: Icon(Icons.account_balance_wallet_rounded, size: 18),
               ),
             ),
           ],
@@ -555,20 +565,57 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           ElevatedButton(
             onPressed: () async {
               final amount = double.tryParse(withdrawController.text);
+              final address = walletController.text.trim();
+              
               if (amount == null || amount <= 0 || amount > balance) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Geçersiz tutar')),
+                  const SnackBar(content: Text('Geçersiz tutar girdiniz.')),
                 );
                 return;
               }
-              if (ctx.mounted) Navigator.pop(ctx);
-              if (mounted) {
+              
+              if (amount < AppConstants.minWithdrawTry) {
                 ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(
-                        'Çekim talebi oluşturuldu: ₺${amount.toStringAsFixed(0)}'),
-                  ),
+                  SnackBar(content: Text('Minimum çekim tutarı ₺${AppConstants.minWithdrawTry.toStringAsFixed(0)} ($AppConstants.minWithdrawUsdt USDT) olmalıdır.')),
                 );
+                return;
+              }
+              
+              if (address.isEmpty || !address.startsWith('0x') || address.length < 40) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Geçerli bir BSC (BEP20) cüzdan adresi giriniz.')),
+                );
+                return;
+              }
+              
+              if (ctx.mounted) Navigator.pop(ctx);
+              
+              final user = FirebaseAuth.instance.currentUser;
+              if (user != null) {
+                try {
+                  await ref.read(databaseServiceProvider).createWithdrawRequest(user.uid, amount, address);
+                  
+                  // Arka planda mail gönder
+                  EmailService.sendWithdrawalNotification(
+                    userEmail: user.email ?? 'Bilinmeyen E-posta',
+                    amountTry: amount,
+                    bep20Address: address,
+                  );
+
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('Çekim talebi oluşturuldu. İnceleme sonrası gönderilecektir.'),
+                      ),
+                    );
+                  }
+                } catch (e) {
+                   if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Hata oluştu: $e')),
+                    );
+                  }
+                }
               }
             },
             child: const Text('Çekim Yap'),
