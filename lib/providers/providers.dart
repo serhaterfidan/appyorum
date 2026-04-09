@@ -147,3 +147,5 @@ final userTransactionsProvider =
 final selectedPlatformFilterProvider = StateProvider<ReviewPlatform?>((ref) => null);
 
 final selectedTabIndexProvider = StateProvider<int>((ref) => 0);
+
+final localeProvider = StateProvider<String>((ref) => 'tr');

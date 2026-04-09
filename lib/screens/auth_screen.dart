@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/providers.dart';
-
+import '../core/i18n/app_translations.dart';
 class AuthScreen extends ConsumerStatefulWidget {
   const AuthScreen({super.key});
 
@@ -78,6 +78,8 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
 
   @override
   Widget build(BuildContext context) {
+    final lang = ref.watch(localeProvider);
+    
     final body = Container(
       decoration: const BoxDecoration(
         gradient: LinearGradient(
@@ -106,18 +108,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                       _buildHeader(),
                       const SizedBox(height: 60),
                     ],
-                    const Text(
-                      'Hoş Geldiniz',
-                      style: TextStyle(
+                    Text(
+                      AppTranslations.get(lang, 'auth_welcome'),
+                      style: const TextStyle(
                         fontSize: 24,
                         fontWeight: FontWeight.bold,
                         color: Colors.white,
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text(
-                      'Devam etmek için bir hesap seçin',
-                      style: TextStyle(
+                    Text(
+                      AppTranslations.get(lang, 'auth_select_account'),
+                      style: const TextStyle(
                         fontSize: 14,
                         color: AppTheme.textSecondary,
                       ),
@@ -141,10 +143,10 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                         children: [
                           _buildHeader(),
                           const SizedBox(height: 32),
-                          const Text(
-                            'Uygulamanı Zirveye Taşı,\nDeğerlendirerek Para Kazan!',
+                          Text(
+                            AppTranslations.get(lang, 'auth_title_desktop'),
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 32,
                               fontWeight: FontWeight.w800,
                               color: Colors.white,
@@ -152,12 +154,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                             ),
                           ),
                           const SizedBox(height: 24),
-                          const Padding(
-                            padding: EdgeInsets.symmetric(horizontal: 48),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 48),
                             child: Text(
-                              'AppYorum; uygulama yayıncılarıyla gerçek ve onaylı kullanıcıları buluşturan güvenilir pazaryeridir.\n\nSadece gerçek cihazlardan yapılan organik değerlendirmelerle mağaza sıralamanı yükselt veya değerli yorumlarınla anında gelir elde et.',
+                              AppTranslations.get(lang, 'auth_subtitle_desktop'),
                               textAlign: TextAlign.center,
-                              style: TextStyle(
+                              style: const TextStyle(
                                 fontSize: 16,
                                 color: AppTheme.textSecondary,
                                 height: 1.5,
@@ -199,7 +201,56 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
       ),
     );
 
-    return Scaffold(body: body);
+    return Scaffold(
+      body: Stack(
+        children: [
+          body,
+          Positioned(
+            top: 16,
+            right: 16,
+            child: _buildLangToggle(lang),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildLangToggle(String currentLang) {
+    return Container(
+      decoration: BoxDecoration(
+        color: AppTheme.surfaceDark.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.1)),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _langButton('TR', currentLang == 'tr', () => ref.read(localeProvider.notifier).state = 'tr'),
+          _langButton('EN', currentLang == 'en', () => ref.read(localeProvider.notifier).state = 'en'),
+        ],
+      ),
+    );
+  }
+
+  Widget _langButton(String label, bool isSelected, VoidCallback onTap) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppTheme.accentTeal.withOpacity(0.2) : Colors.transparent,
+          borderRadius: BorderRadius.circular(20),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            color: isSelected ? AppTheme.accentTeal : Colors.white54,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontSize: 12,
+          ),
+        ),
+      ),
+    );
   }
 
   Widget _buildHeader() {
@@ -240,9 +291,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
           ),
         ),
         const SizedBox(height: 4),
-        const Text(
-          'Gerçek İnceleme Pazaryeri',
-          style: TextStyle(
+        Text(
+          AppTranslations.get(ref.watch(localeProvider), 'auth_header_subtitle'),
+          style: const TextStyle(
             fontSize: 14,
             color: AppTheme.textSecondary,
           ),
@@ -266,9 +317,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
               errorBuilder: (_, __, ___) =>
                   const Icon(Icons.g_mobiledata, size: 24),
             ),
-            label: const Text(
-              'Google ile devam et',
-              style: TextStyle(fontSize: 15),
+            label: Text(
+              AppTranslations.get(ref.watch(localeProvider), 'auth_google'),
+              style: const TextStyle(fontSize: 15),
             ),
             style: OutlinedButton.styleFrom(
               side: BorderSide(color: Colors.white.withOpacity(0.15)),
@@ -285,9 +336,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
           child: OutlinedButton.icon(
             onPressed: _isLoading ? null : _signInWithApple,
             icon: const Icon(Icons.apple, size: 24, color: Colors.white),
-            label: const Text(
-              'Apple ile devam et',
-              style: TextStyle(fontSize: 15, color: Colors.white),
+            label: Text(
+              AppTranslations.get(ref.watch(localeProvider), 'auth_apple'),
+              style: const TextStyle(fontSize: 15, color: Colors.white),
             ),
             style: OutlinedButton.styleFrom(
               backgroundColor: Colors.black,
