@@ -135,7 +135,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                       const SizedBox(height: 16),
 
                       // Stats
-                      _buildStatsRow(user.completedReviews, user.createdListings,
+                      _buildStatsRow(user.trustScore, user.completedReviews,
                           user.walletBalance),
                       const SizedBox(height: 28),
 
@@ -224,12 +224,12 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
     );
   }
 
-  Widget _buildStatsRow(int reviews, int listings, double balance) {
+  Widget _buildStatsRow(int trust, int reviews, double balance) {
     return Row(
       children: [
-        _buildStatCard('Reviews', '$reviews', AppTheme.accentTeal, Icons.rate_review_rounded),
+        _buildStatCard('Trust', '$trust', AppTheme.accentOrange, Icons.star_rounded),
         const SizedBox(width: 10),
-        _buildStatCard('İlanlar', '$listings', AppTheme.accentPurple, Icons.post_add_rounded),
+        _buildStatCard('Reviewlar', '$reviews', AppTheme.accentTeal, Icons.rate_review_rounded),
         const SizedBox(width: 10),
         _buildStatCard('Bakiye', '₺${balance.toStringAsFixed(2)}', AppTheme.accentGreen, Icons.account_balance_wallet_rounded),
       ],

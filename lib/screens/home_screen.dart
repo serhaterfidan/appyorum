@@ -209,7 +209,7 @@ class HomeScreen extends ConsumerWidget {
           children: [
             _buildStatChip(Icons.star_rounded, '${user.trustScore}', 'Trust', AppTheme.accentOrange),
             const SizedBox(width: 8),
-            _buildStatChip(Icons.check_circle_rounded, '${user.completedReviews}', 'Reviewlar', AppTheme.accentTeal),
+            _buildStatChip(Icons.rate_review_rounded, '${user.completedReviews}', 'Reviewlar', AppTheme.accentTeal),
             const SizedBox(width: 8),
             _buildStatChip(Icons.account_balance_wallet_rounded, '₺${user.walletBalance.toStringAsFixed(2)}', 'Bakiye', AppTheme.accentGreen),
           ],
