@@ -320,7 +320,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       ),
                     ),
                     Text(
-                      '${isIncome ? '+' : ''}₺${t.amount.toStringAsFixed(0)}',
+                      '${isIncome ? '+' : ''}₺${t.amount.toStringAsFixed(2)}',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
