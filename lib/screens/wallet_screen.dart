@@ -8,6 +8,7 @@ import '../models/review_model.dart';
 import '../providers/providers.dart';
 import 'package:intl/intl.dart';
 import '../core/constants.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import '../services/email_service.dart';
 
 class WalletScreen extends ConsumerStatefulWidget {
@@ -469,7 +470,26 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            const Icon(Icons.qr_code_2_rounded, size: 80, color: Colors.white),
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(20),
+                boxShadow: [
+                  BoxShadow(
+                    color: AppTheme.accentTeal.withOpacity(0.15),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
+              ),
+              child: QrImageView(
+                data: AppConstants.masterUsdtWallet,
+                version: QrVersions.auto,
+                size: 160.0,
+                backgroundColor: Colors.white,
+              ),
+            ),
             const SizedBox(height: 16),
             const Text(
               'AŞAĞIDAKİ ADRESE TAM OLARAK',
@@ -589,99 +609,212 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   void _showWithdrawDialog(double balance) {
     final withdrawController = TextEditingController();
     final walletController = TextEditingController();
-    showDialog(
+    showModalBottomSheet(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Çekim Talebi'),
-        content: Column(
+      isScrollControlled: true,
+      backgroundColor: AppTheme.surfaceDark,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => Padding(
+        padding: EdgeInsets.fromLTRB(
+          24, 28, 24, MediaQuery.of(ctx).viewInsets.bottom + 24,
+        ),
+        child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Minimum Çekim: \$${AppConstants.minWithdrawUsdt.toStringAsFixed(0)} (₺${AppConstants.minWithdrawTry.toStringAsFixed(0)})\nKullanılabilir Bakiye: ₺${balance.toStringAsFixed(2)}',
-              style: const TextStyle(color: AppTheme.textSecondary, fontSize: 13),
+            Row(
+              children: [
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentPurple.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.accentPurple),
+                ),
+                const SizedBox(width: 16),
+                const Text(
+                  'Çekim Talebi Yarat',
+                  style: TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w800,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 24),
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryDark,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: Colors.white.withOpacity(0.04)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text('Kullanılabilir Bakiye', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+                      const SizedBox(height: 4),
+                      Text('₺${balance.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                    ],
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      const Text('Minimum Çekim', style: TextStyle(color: AppTheme.textMuted, fontSize: 13)),
+                      const SizedBox(height: 4),
+                      Text('₺${AppConstants.minWithdrawTry.toStringAsFixed(0)}', style: const TextStyle(color: AppTheme.textSecondary, fontSize: 16, fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             TextField(
               controller: withdrawController,
               keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Çekim Tutarı (₺)',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+              decoration: InputDecoration(
+                labelText: 'Çekilecek Tutar (₺)',
+                prefixIcon: const Icon(Icons.currency_lira_rounded),
+                filled: true,
+                fillColor: Colors.white.withOpacity(0.03),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: AppTheme.accentPurple),
+                ),
               ),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 16),
             TextField(
               controller: walletController,
-              decoration: const InputDecoration(
+              decoration: InputDecoration(
                 labelText: 'Binance USDT (BEP20) Adresiniz',
-                prefixIcon: Icon(Icons.account_balance_wallet_rounded, size: 18),
+                prefixIcon: const Icon(Icons.wallet_rounded),
+                filled: true,
+                fillColor: Colors.white.withOpacity(0.03),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: BorderSide.none,
+                ),
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(16),
+                  borderSide: const BorderSide(color: AppTheme.accentPurple),
+                ),
               ),
+            ),
+            const SizedBox(height: 32),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(vertical: 16),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                    ),
+                    child: const Text('İptal'),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  flex: 2,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        colors: [AppTheme.accentPurple, AppTheme.accentBlue],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.accentPurple.withOpacity(0.3),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        final amount = double.tryParse(withdrawController.text);
+                        final address = walletController.text.trim();
+                        
+                        if (amount == null || amount <= 0 || amount > balance) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Geçersiz veya yetersiz tutar girdiniz.')),
+                          );
+                          return;
+                        }
+                        
+                        if (amount < AppConstants.minWithdrawTry) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Minimum çekim tutarı ₺${AppConstants.minWithdrawTry.toStringAsFixed(0)} olmalıdır.')),
+                          );
+                          return;
+                        }
+                        
+                        if (address.isEmpty || !address.startsWith('0x') || address.length < 40) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(content: Text('Geçerli bir BSC (BEP20) cüzdan adresi giriniz.')),
+                          );
+                          return;
+                        }
+                        
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        
+                        final user = FirebaseAuth.instance.currentUser;
+                        if (user != null) {
+                          try {
+                            await ref.read(databaseServiceProvider).createWithdrawRequest(user.uid, amount, address);
+                            
+                            EmailService.sendWithdrawalNotification(
+                              userEmail: user.email ?? 'Bilinmeyen E-posta',
+                              amountTry: amount,
+                              bep20Address: address,
+                            );
+
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('✅ Çekim talebiniz başarıyla oluşturuldu!'),
+                                  backgroundColor: AppTheme.accentGreen,
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                             if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('Hata oluştu: $e')),
+                              );
+                            }
+                          }
+                        }
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                      ),
+                      child: const Text(
+                        'Talebi Onayla',
+                        style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: const Text('İptal'),
-          ),
-          ElevatedButton(
-            onPressed: () async {
-              final amount = double.tryParse(withdrawController.text);
-              final address = walletController.text.trim();
-              
-              if (amount == null || amount <= 0 || amount > balance) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Geçersiz tutar girdiniz.')),
-                );
-                return;
-              }
-              
-              if (amount < AppConstants.minWithdrawTry) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Minimum çekim tutarı ₺${AppConstants.minWithdrawTry.toStringAsFixed(0)} ($AppConstants.minWithdrawUsdt USDT) olmalıdır.')),
-                );
-                return;
-              }
-              
-              if (address.isEmpty || !address.startsWith('0x') || address.length < 40) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Geçerli bir BSC (BEP20) cüzdan adresi giriniz.')),
-                );
-                return;
-              }
-              
-              if (ctx.mounted) Navigator.pop(ctx);
-              
-              final user = FirebaseAuth.instance.currentUser;
-              if (user != null) {
-                try {
-                  await ref.read(databaseServiceProvider).createWithdrawRequest(user.uid, amount, address);
-                  
-                  // Arka planda mail gönder
-                  EmailService.sendWithdrawalNotification(
-                    userEmail: user.email ?? 'Bilinmeyen E-posta',
-                    amountTry: amount,
-                    bep20Address: address,
-                  );
-
-                  if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text('Çekim talebi oluşturuldu. İnceleme sonrası gönderilecektir.'),
-                      ),
-                    );
-                  }
-                } catch (e) {
-                   if (mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text('Hata oluştu: $e')),
-                    );
-                  }
-                }
-              }
-            },
-            child: const Text('Çekim Yap'),
-          ),
-        ],
       ),
     );
   }
