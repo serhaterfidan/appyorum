@@ -91,11 +91,13 @@ class CurrentUserNotifier extends StateNotifier<AsyncValue<UserModel?>> {
 // ============ LISTINGS ============
 
 final activeListingsProvider = StreamProvider<List<ListingModel>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
   return ref.read(databaseServiceProvider).getActiveListings();
 });
 
 final myListingsProvider = StreamProvider<List<ListingModel>>((ref) {
-  final user = FirebaseAuth.instance.currentUser;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
   return ref.read(databaseServiceProvider).getListingsByOwner(user.uid);
 });
@@ -106,6 +108,9 @@ final listingDetailProvider =
 });
 
 final filteredListingsProvider = StreamProvider.family<List<ListingModel>, ReviewPlatform?>((ref, platform) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
+  
   if (platform == null) {
     return ref.read(databaseServiceProvider).getActiveListings();
   }
@@ -116,17 +121,19 @@ final filteredListingsProvider = StreamProvider.family<List<ListingModel>, Revie
 
 final listingReviewsProvider =
     StreamProvider.family<List<ReviewModel>, String>((ref, listingId) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
   return ref.read(databaseServiceProvider).getReviewsForListing(listingId);
 });
 
 final myReviewsProvider = StreamProvider<List<ReviewModel>>((ref) {
-  final user = FirebaseAuth.instance.currentUser;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
   return ref.read(databaseServiceProvider).getReviewsByReviewer(user.uid);
 });
 
 final pendingApprovalsProvider = StreamProvider<List<ReviewModel>>((ref) {
-  final user = FirebaseAuth.instance.currentUser;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
   return ref
       .read(databaseServiceProvider)
@@ -137,7 +144,7 @@ final pendingApprovalsProvider = StreamProvider<List<ReviewModel>>((ref) {
 
 final userTransactionsProvider =
     StreamProvider<List<WalletTransaction>>((ref) {
-  final user = FirebaseAuth.instance.currentUser;
+  final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
   return ref.read(databaseServiceProvider).getUserTransactions(user.uid);
 });
