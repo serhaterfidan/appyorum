@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import '../models/listing_model.dart';
 import '../models/review_model.dart';
 import '../models/user_model.dart';
+import '../models/notification_model.dart';
 import '../core/constants.dart';
 
 import 'package:http/http.dart' as http;
@@ -186,13 +187,30 @@ class DatabaseService {
         .get();
 
     int pendingCount = 0;
+    final List<String> reviewersToNotify = [];
+
     if (snapshot.exists && snapshot.value != null) {
       final data = snapshot.value as Map<dynamic, dynamic>;
       for (final value in data.values) {
         if (value['status'] == ReviewStatus.submitted.name) {
           pendingCount++;
         }
+        // Eğer reviewer bir şekilde bu ilanla etkileşimdeyse (pending veya submitted) bildirim atalım
+        if (value['reviewerId'] != null) {
+          reviewersToNotify.add(value['reviewerId']);
+        }
       }
+    }
+
+    // Görev yapanlara bildirim gönder
+    for (final rId in reviewersToNotify) {
+      await sendNotification(
+        userId: rId,
+        title: 'İlan İptal Edildi',
+        message: 'Görev aldığınız bir ilan sahibi tarafından durduruldu. Teslim ettiğiniz kanıtlar incelenecektir.',
+        type: NotificationType.listingCancelled,
+        relatedId: listing.id,
+      );
     }
 
     // 2. Calculate remaining budget to refund
@@ -329,12 +347,21 @@ class DatabaseService {
     await _db.ref().child(AppConstants.reviewsCollection).child(reviewId).update(data);
   }
 
-  Future<void> submitReview(String reviewId, String screenshotUrl) async {
-    await _db.ref().child(AppConstants.reviewsCollection).child(reviewId).update({
+  Future<void> submitReview(ReviewModel review, String screenshotUrl) async {
+    await _db.ref().child(AppConstants.reviewsCollection).child(review.id).update({
       'screenshotUrl': screenshotUrl,
       'status': ReviewStatus.submitted.name,
       'submittedAt': DateTime.now().millisecondsSinceEpoch,
     });
+
+    // İlan sahibine bildirim gönder
+    await sendNotification(
+      userId: review.listingOwnerId,
+      title: 'Yeni Kanıt Yüklendi!',
+      message: '${review.reviewerName} az önce görev kanıtı yükledi, onayını bekliyor.',
+      type: NotificationType.reviewSubmitted,
+      relatedId: review.listingId,
+    );
   }
 
   Future<void> approveReview(ReviewModel review) async {
@@ -363,12 +390,20 @@ class DatabaseService {
     }
   }
 
-  Future<void> rejectReview(String reviewId, String reason) async {
-    await _db.ref().child(AppConstants.reviewsCollection).child(reviewId).update({
+  Future<void> rejectReview(ReviewModel review, String reason) async {
+    await _db.ref().child(AppConstants.reviewsCollection).child(review.id).update({
       'status': ReviewStatus.rejected.name,
       'rejectionReason': reason,
       'reviewedAt': DateTime.now().millisecondsSinceEpoch,
     });
+
+    await sendNotification(
+      userId: review.reviewerId,
+      title: 'Kanıt Reddedildi',
+      message: 'Gönderdiğiniz görev kanıtı reddedildi. Sebep: $reason',
+      type: NotificationType.reviewRejected,
+      relatedId: review.listingId,
+    );
   }
 
   Future<bool> hasReviewedListing(String reviewerId, String listingId) async {
@@ -451,5 +486,52 @@ class DatabaseService {
       }
       return null;
     });
+  }
+
+  // ============ NOTIFICATIONS ============
+
+  Future<void> sendNotification({
+    required String userId,
+    required String title,
+    required String message,
+    required NotificationType type,
+    String? relatedId,
+  }) async {
+    final ref = _db.ref().child(AppConstants.notificationsCollection).push();
+    final notif = NotificationModel(
+      id: ref.key!,
+      userId: userId,
+      title: title,
+      message: message,
+      type: type,
+      relatedId: relatedId,
+      createdAt: DateTime.now(),
+    );
+    await ref.set(notif.toMap());
+  }
+
+  Stream<List<NotificationModel>> getNotificationsStream(String userId) {
+    return _db
+        .ref()
+        .child(AppConstants.notificationsCollection)
+        .orderByChild('userId')
+        .equalTo(userId)
+        .onValue
+        .map((event) {
+      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+      final items = data.entries
+          .map((e) => NotificationModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
+          .toList();
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Yeni olan en üstte
+      return items;
+    });
+  }
+
+  Future<void> markNotificationAsRead(String notificationId) async {
+    await _db
+        .ref()
+        .child(AppConstants.notificationsCollection)
+        .child(notificationId)
+        .update({'isRead': true});
   }
 }

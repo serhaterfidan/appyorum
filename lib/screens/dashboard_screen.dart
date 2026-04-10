@@ -134,6 +134,19 @@ class DashboardScreen extends ConsumerWidget {
                                 color: AppTheme.textMuted,
                               ),
                             ),
+                            const SizedBox(height: 12),
+                            // 5 Star Trust Rating
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: List.generate(
+                                5,
+                                (i) => Icon(
+                                  i < user.trustStars ? Icons.star_rounded : Icons.star_outline_rounded,
+                                  color: AppTheme.accentOrange,
+                                  size: 26,
+                                ),
+                              ),
+                            ),
                             const SizedBox(height: 28),
                           ],
                         ),

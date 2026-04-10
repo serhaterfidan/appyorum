@@ -6,6 +6,7 @@ import '../core/theme/app_theme.dart';
 import '../models/listing_model.dart';
 import '../providers/providers.dart';
 import '../widgets/listing_card.dart';
+import '../widgets/notifications_sheet.dart';
 import '../widgets/platform_filter_chip.dart';
 
 class HomeScreen extends ConsumerWidget {
@@ -92,20 +93,63 @@ class HomeScreen extends ConsumerWidget {
                           ],
                         ),
                       ),
-                      Container(
-                        padding: const EdgeInsets.all(10),
-                        decoration: BoxDecoration(
-                          color: AppTheme.cardDark.withOpacity(0.5),
-                          borderRadius: BorderRadius.circular(12),
-                          border: Border.all(color: Colors.white.withOpacity(0.04)),
+                      InkWell(
+                        onTap: () {
+                          showModalBottomSheet(
+                            context: context,
+                            backgroundColor: Colors.transparent,
+                            isScrollControlled: true,
+                            builder: (ctx) => Padding(
+                              padding: EdgeInsets.only(
+                                top: MediaQuery.of(context).padding.top + 40,
+                              ),
+                              child: const NotificationsSheet(),
+                            ),
+                          );
+                        },
+                        borderRadius: BorderRadius.circular(12),
+                        child: Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: AppTheme.cardDark.withOpacity(0.5),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.white.withOpacity(0.04)),
+                          ),
+                          child: Stack(
+                            clipBehavior: Clip.none,
+                            children: [
+                              const Icon(Icons.notifications_none_rounded, color: AppTheme.textSecondary, size: 22),
+                              Consumer(
+                                builder: (context, ref, child) {
+                                  final unreadCount = ref.watch(unreadNotificationsCountProvider);
+                                  if (unreadCount == 0) return const SizedBox();
+                                  return Positioned(
+                                    top: -2,
+                                    right: -2,
+                                    child: Container(
+                                      padding: const EdgeInsets.all(4),
+                                      decoration: const BoxDecoration(
+                                        color: AppTheme.accentRed,
+                                        shape: BoxShape.circle,
+                                      ),
+                                      child: Text(
+                                        unreadCount > 9 ? '9+' : unreadCount.toString(),
+                                        style: const TextStyle(
+                                          color: Colors.white,
+                                          fontSize: 9,
+                                          fontWeight: FontWeight.bold,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                },
+                              ),
+                            ],
+                          ),
                         ),
-                        child: const Icon(Icons.notifications_none_rounded, color: AppTheme.textSecondary, size: 22),
                       ),
                     ],
                   ),
-                  const SizedBox(height: 24),
-                  // Quick Stats
-                  _buildQuickStats(ref),
                 ],
               ),
             ),
@@ -196,65 +240,6 @@ class HomeScreen extends ConsumerWidget {
           ),
           const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
-      ),
-    );
-  }
-
-  Widget _buildQuickStats(WidgetRef ref) {
-    final userAsync = ref.watch(currentUserProvider);
-    return userAsync.whenOrNull(
-      data: (user) {
-        if (user == null) return const SizedBox();
-        return Row(
-          children: [
-            _buildStatChip(Icons.star_rounded, '${user.trustScore}', 'Trust', AppTheme.accentOrange),
-            const SizedBox(width: 8),
-            _buildStatChip(Icons.rate_review_rounded, '${user.completedReviews}', 'Reviewlar', AppTheme.accentTeal),
-            const SizedBox(width: 8),
-            _buildStatChip(Icons.account_balance_wallet_rounded, '₺${user.walletBalance.toStringAsFixed(2)}', 'Bakiye', AppTheme.accentGreen),
-          ],
-        );
-      },
-    ) ?? const SizedBox();
-  }
-
-  Widget _buildStatChip(IconData icon, String value, String label, Color color) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
-        decoration: BoxDecoration(
-          color: color.withOpacity(0.08),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.1)),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: color, size: 18),
-            const SizedBox(width: 8),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    value,
-                    style: TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w800,
-                      color: color,
-                    ),
-                  ),
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontSize: 10,
-                      color: AppTheme.textMuted,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

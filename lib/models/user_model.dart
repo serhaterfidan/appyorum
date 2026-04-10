@@ -40,8 +40,10 @@ class UserModel {
   }
 
   int get trustStars {
-    if (trustScore >= 51) return 3;
-    if (trustScore >= 11) return 2;
+    if (trustScore >= 100) return 5;
+    if (trustScore >= 50) return 4;
+    if (trustScore >= 20) return 3;
+    if (trustScore >= 5) return 2;
     return 1;
   }
 

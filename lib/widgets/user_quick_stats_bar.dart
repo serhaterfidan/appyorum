@@ -16,7 +16,7 @@ class UserQuickStatsBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        _buildItem('Trust', '${user.trustScore}', AppTheme.accentOrange, Icons.star_rounded),
+        _buildItem('Trust', '${user.trustStars}/5', AppTheme.accentOrange, Icons.star_rounded),
         const SizedBox(width: 8),
         _buildItem('İlanlar', '${user.createdListings}', AppTheme.accentPurple, Icons.post_add_rounded),
         const SizedBox(width: 8),

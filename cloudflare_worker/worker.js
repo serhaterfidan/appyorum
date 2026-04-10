@@ -219,14 +219,15 @@ async function handleApproveReview(request, env, headers) {
     headers: { "Content-Type": "application/json" }
   });
 
-  // 4. İnceleyenin Cüzdanına Ekle
+  // 4. İnceleyenin Cüzdanına Ekle ve Tamamlanan İş Görevini Artır
   const reviewerRes = await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`);
   const reviewer = await reviewerRes.json();
   const newWallet = (reviewer.walletBalance || 0) + pricePerReview;
+  const newCompleted = (reviewer.completedReviews || 0) + 1;
 
   await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`, {
     method: "PATCH",
-    body: JSON.stringify({ walletBalance: newWallet }),
+    body: JSON.stringify({ walletBalance: newWallet, completedReviews: newCompleted }),
     headers: { "Content-Type": "application/json" }
   });
 
@@ -249,6 +250,23 @@ async function handleApproveReview(request, env, headers) {
       createdAt: Date.now(),
       listingId: review.listingId,
       description: "Görev Onaylandı"
+    }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  // 7. Notification Ekle (Reviewer için)
+  const notifId = "notif_" + Date.now();
+  await fetch(`${env.FIREBASE_DB_URL}/notifications/${notifId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      id: notifId,
+      userId: review.reviewerId,
+      title: "Görev Onaylandı!",
+      message: "Tebrikler, teslim ettiğin görev onaylandı ve bakiye hesabına geçti.",
+      type: "reviewApproved",
+      relatedId: review.listingId,
+      isRead: false,
+      createdAt: Date.now()
     }),
     headers: { "Content-Type": "application/json" }
   });

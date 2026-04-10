@@ -931,7 +931,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
       await ref
           .read(databaseServiceProvider)
-          .submitReview(review.id, url);
+          .submitReview(review, url);
 
       // Force refresh reviews list
       ref.invalidate(listingReviewsProvider(widget.listingId));
@@ -1123,7 +1123,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               if (reasonController.text.isNotEmpty) {
                 await ref
                     .read(databaseServiceProvider)
-                    .rejectReview(review.id, reasonController.text);
+                    .rejectReview(review, reasonController.text);
 
                 await ref
                     .read(databaseServiceProvider)

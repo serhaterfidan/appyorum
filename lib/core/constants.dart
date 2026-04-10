@@ -39,6 +39,7 @@ class AppConstants {
   static const String transactionsCollection = 'transactions';
   static const String depositIntentsCollection = 'deposit_intents'; // Yeni koleksiyon
   static const String withdrawRequestsCollection = 'withdraw_requests'; // Eklendi
+  static const String notificationsCollection = 'notifications';
 
   // Crypto Constants
   static const String masterUsdtWallet = '0xa7cc464e8f3e82919b4a3bea8ee3df56ec265634'; // Şirket Binance Adresi

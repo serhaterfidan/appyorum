@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../models/user_model.dart';
 import '../models/listing_model.dart';
 import '../models/review_model.dart';
+import '../models/notification_model.dart';
 import '../services/auth_service.dart';
 import '../services/database_service.dart';
 import '../services/storage_service.dart';
@@ -178,6 +179,23 @@ final userTransactionsProvider =
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
   return ref.read(databaseServiceProvider).getUserTransactions(user.uid);
+});
+
+// ============ NOTIFICATIONS ============
+
+final myNotificationsProvider = StreamProvider<List<NotificationModel>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
+  return ref.read(databaseServiceProvider).getNotificationsStream(user.uid);
+});
+
+final unreadNotificationsCountProvider = Provider<int>((ref) {
+  final notificationsAsync = ref.watch(myNotificationsProvider);
+  return notificationsAsync.when(
+    data: (notifications) => notifications.where((n) => !n.isRead).length,
+    loading: () => 0,
+    error: (_, __) => 0,
+  );
 });
 
 // ============ UI STATE ============
