@@ -60,25 +60,30 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
     try {
       await ref.read(authServiceProvider).signInWithApple();
       if (mounted) context.go('/');
+    } on FirebaseAuthException catch (e) {
+      debugPrint('Apple Sign-In FirebaseAuthException: ${e.code} - ${e.message}');
+      if (e.code == 'user-cancelled' || e.code == 'popup-closed-by-user') {
+        // Kullanıcı kendisi iptal etti, hata göstermeye gerek yok
+        debugPrint('Apple Sign-In: kullanıcı iptal etti');
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Apple ile giriş başarısız: ${e.message ?? e.code}'),
+            backgroundColor: Colors.red.shade700,
+          ),
+        );
+      }
     } catch (e) {
       debugPrint('Apple Sign-In error: ${e.runtimeType}: $e');
-      if (mounted) {
-        showDialog(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Apple Giriş Hatası'),
-            content: SingleChildScrollView(
-              child: Text(
-                'Tür: ${e.runtimeType}\n\n$e',
-                style: const TextStyle(fontSize: 13),
-              ),
-            ),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Tamam'),
-              ),
-            ],
+      final errorMsg = e.toString();
+      if (errorMsg.contains('iptal') || errorMsg.contains('cancel')) {
+        // Kullanıcı iptal etti
+        debugPrint('Apple Sign-In: kullanıcı iptal etti (generic)');
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Apple ile giriş başarısız: $errorMsg'),
+            backgroundColor: Colors.red.shade700,
           ),
         );
       }

@@ -142,12 +142,24 @@ class AuthService {
     final appleProvider = OAuthProvider('apple.com');
 
     appleProvider.addScope('email');
-    appleProvider.addScope('name');
 
     if (kIsWeb) {
-      debugPrint('Apple Sign-In: trying popup...');
-      userCredential = await _auth.signInWithPopup(appleProvider);
-      debugPrint('Apple Sign-In popup success: ${userCredential.user?.uid}');
+      try {
+        debugPrint('Apple Sign-In: trying popup...');
+        userCredential = await _auth.signInWithPopup(appleProvider);
+        debugPrint('Apple Sign-In popup success: ${userCredential.user?.uid}');
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'popup-blocked' || e.code == 'popup-closed-by-user') {
+          debugPrint('Apple Sign-In: popup blocked/closed, trying redirect...');
+          await _auth.signInWithRedirect(appleProvider);
+          // Sayfa yeniden yüklenecek, redirect result splash_screen'de yakalanacak
+          return UserModel(uid: '', email: '', displayName: '', createdAt: DateTime.now(), lastLoginAt: DateTime.now());
+        }
+        if (e.code == 'user-cancelled') {
+          throw Exception('Giriş iptal edildi');
+        }
+        rethrow;
+      }
     } else {
       userCredential = await _auth.signInWithProvider(appleProvider);
     }
