@@ -30,7 +30,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed && _isLoading) {
-      // Sekmeye geri dönüldüğünde (popup kapatıldığında vs.) butonu tekrar aktif et
       Future.delayed(const Duration(seconds: 1), () {
         if (mounted && _isLoading) {
           setState(() => _isLoading = false);
@@ -63,7 +62,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
     } on FirebaseAuthException catch (e) {
       debugPrint('Apple Sign-In FirebaseAuthException: ${e.code} - ${e.message}');
       if (e.code == 'user-cancelled' || e.code == 'popup-closed-by-user') {
-        // Kullanıcı kendisi iptal etti, hata göstermeye gerek yok
         debugPrint('Apple Sign-In: kullanıcı iptal etti');
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -77,7 +75,6 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
       debugPrint('Apple Sign-In error: ${e.runtimeType}: $e');
       final errorMsg = e.toString();
       if (errorMsg.contains('iptal') || errorMsg.contains('cancel')) {
-        // Kullanıcı iptal etti
         debugPrint('Apple Sign-In: kullanıcı iptal etti (generic)');
       } else if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -103,13 +100,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
     final lang = ref.watch(localeProvider);
     
     final body = Container(
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
           colors: [
-            Color(0xFF1A0A3E),
+            const Color(0xFF0B1120),
             AppTheme.primaryDark,
+            AppTheme.accentPurple.withOpacity(0.05),
           ],
         ),
       ),
@@ -130,12 +128,16 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                       _buildHeader(),
                       const SizedBox(height: 60),
                     ],
-                    Text(
-                      AppTranslations.get(lang, 'auth_welcome'),
-                      style: const TextStyle(
-                        fontSize: 24,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                    AppTheme.gradientText(
+                      gradient: AppTheme.tealGradient,
+                      child: Text(
+                        AppTranslations.get(lang, 'auth_welcome'),
+                        style: const TextStyle(
+                          fontSize: 26,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                          letterSpacing: -0.5,
+                        ),
                       ),
                     ),
                     const SizedBox(height: 8),
@@ -165,14 +167,17 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                         children: [
                           _buildHeader(),
                           const SizedBox(height: 32),
-                          Text(
-                            AppTranslations.get(lang, 'auth_title_desktop'),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontSize: 32,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
-                              height: 1.2,
+                          AppTheme.gradientText(
+                            child: Text(
+                              AppTranslations.get(lang, 'auth_title_desktop'),
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(
+                                fontSize: 36,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                                height: 1.2,
+                                letterSpacing: -1,
+                              ),
                             ),
                           ),
                           const SizedBox(height: 24),
@@ -196,16 +201,20 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
                     child: Center(
                       child: Container(
                         margin: const EdgeInsets.all(32),
-                        padding: const EdgeInsets.symmetric(vertical: 32),
+                        padding: const EdgeInsets.symmetric(vertical: 40),
                         decoration: BoxDecoration(
-                          color: AppTheme.surfaceDark.withOpacity(0.6),
-                          borderRadius: BorderRadius.circular(24),
-                          border: Border.all(color: Colors.white.withOpacity(0.05)),
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+                            begin: Alignment.topLeft,
+                            end: Alignment.bottomRight,
+                          ),
+                          borderRadius: BorderRadius.circular(28),
+                          border: Border.all(color: Colors.white.withOpacity(0.04)),
                           boxShadow: [
                             BoxShadow(
-                              color: Colors.black.withOpacity(0.2),
-                              blurRadius: 32,
-                              offset: const Offset(0, 8),
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 40,
+                              offset: const Offset(0, 16),
                             ),
                           ],
                         ),
@@ -240,9 +249,9 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
   Widget _buildLangToggle(String currentLang) {
     return Container(
       decoration: BoxDecoration(
-        color: AppTheme.surfaceDark.withOpacity(0.5),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withOpacity(0.1)),
+        color: AppTheme.cardDark.withOpacity(0.5),
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -260,13 +269,13 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
-          color: isSelected ? AppTheme.accentTeal.withOpacity(0.2) : Colors.transparent,
+          gradient: isSelected ? AppTheme.tealGradient : null,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
           label,
           style: TextStyle(
-            color: isSelected ? AppTheme.accentTeal : Colors.white54,
+            color: isSelected ? Colors.white : Colors.white54,
             fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
             fontSize: 12,
           ),
@@ -279,15 +288,15 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
     return Column(
       children: [
         Container(
-          width: 72,
-          height: 72,
+          width: 80,
+          height: 80,
           decoration: BoxDecoration(
-            gradient: AppTheme.primaryGradient,
-            borderRadius: BorderRadius.circular(20),
+            gradient: AppTheme.tealGradient,
+            borderRadius: BorderRadius.circular(22),
             boxShadow: [
               BoxShadow(
                 color: AppTheme.accentTeal.withOpacity(0.3),
-                blurRadius: 20,
+                blurRadius: 24,
                 offset: const Offset(0, 8),
               ),
             ],
@@ -295,20 +304,18 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
           child: const Icon(
             Icons.rate_review_rounded,
             color: Colors.white,
-            size: 36,
+            size: 40,
           ),
         ),
         const SizedBox(height: 16),
-        ShaderMask(
-          shaderCallback: (bounds) =>
-              AppTheme.primaryGradient.createShader(bounds),
+        AppTheme.gradientText(
           child: const Text(
             'AppYorum',
             style: TextStyle(
-              fontSize: 28,
+              fontSize: 32,
               fontWeight: FontWeight.w800,
               color: Colors.white,
-              letterSpacing: -0.5,
+              letterSpacing: -1,
             ),
           ),
         ),
@@ -329,7 +336,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
       children: [
         SizedBox(
           width: double.infinity,
-          height: 52,
+          height: 54,
           child: OutlinedButton.icon(
             onPressed: _isLoading ? null : _signInWithGoogle,
             icon: Image.network(
@@ -341,32 +348,34 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
             ),
             label: Text(
               AppTranslations.get(ref.watch(localeProvider), 'auth_google'),
-              style: const TextStyle(fontSize: 15),
+              style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
             ),
             style: OutlinedButton.styleFrom(
-              side: BorderSide(color: Colors.white.withOpacity(0.15)),
+              side: BorderSide(color: Colors.white.withOpacity(0.1)),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 14),
         SizedBox(
           width: double.infinity,
-          height: 52,
-          child: OutlinedButton.icon(
+          height: 54,
+          child: ElevatedButton.icon(
             onPressed: _isLoading ? null : _signInWithApple,
             icon: const Icon(Icons.apple, size: 24, color: Colors.white),
             label: Text(
               AppTranslations.get(ref.watch(localeProvider), 'auth_apple'),
-              style: const TextStyle(fontSize: 15, color: Colors.white),
+              style: const TextStyle(fontSize: 15, color: Colors.white, fontWeight: FontWeight.w600),
             ),
-            style: OutlinedButton.styleFrom(
-              backgroundColor: Colors.black,
-              side: BorderSide(color: Colors.white.withOpacity(0.15)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.white.withOpacity(0.06),
+              foregroundColor: Colors.white,
+              elevation: 0,
+              side: BorderSide(color: Colors.white.withOpacity(0.1)),
               shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+                borderRadius: BorderRadius.circular(14),
               ),
             ),
           ),

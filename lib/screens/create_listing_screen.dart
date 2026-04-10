@@ -115,8 +115,21 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppTheme.primaryDark,
       appBar: AppBar(
-        title: const Text('İlan Oluştur'),
+        backgroundColor: AppTheme.primaryDark,
+        title: AppTheme.gradientText(
+          gradient: AppTheme.tealGradient,
+          child: const Text(
+            'İlan Oluştur',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              letterSpacing: -0.5,
+            ),
+          ),
+        ),
         leading: IconButton(
           icon: const Icon(Icons.close_rounded),
           onPressed: () => context.pop(),
@@ -281,8 +294,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
       title,
       style: const TextStyle(
         fontSize: 16,
-        fontWeight: FontWeight.w600,
+        fontWeight: FontWeight.w700,
         color: AppTheme.textPrimary,
+        letterSpacing: -0.3,
       ),
     );
   }
@@ -297,16 +311,22 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
           onTap: () => setState(() => _selectedPlatform = platform),
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 200),
-            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: isSelected
-                  ? AppTheme.accentTeal.withOpacity(0.15)
-                  : AppTheme.surfaceDark,
-              borderRadius: BorderRadius.circular(10),
+              gradient: isSelected
+                  ? LinearGradient(
+                      colors: [
+                        AppTheme.accentTeal.withOpacity(0.15),
+                        AppTheme.accentCyan.withOpacity(0.08),
+                      ],
+                    )
+                  : null,
+              color: isSelected ? null : const Color(0xFF0F172A),
+              borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
-                    ? AppTheme.accentTeal
-                    : Colors.white.withOpacity(0.08),
+                    ? AppTheme.accentTeal.withOpacity(0.5)
+                    : Colors.white.withOpacity(0.06),
                 width: isSelected ? 1.5 : 1,
               ),
             ),
@@ -314,7 +334,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 platform.buildIcon(size: 18),
-                const SizedBox(width: 6),
+                const SizedBox(width: 8),
                 Text(
                   platform.displayName,
                   style: TextStyle(
@@ -323,7 +343,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                         : AppTheme.textSecondary,
                     fontSize: 13,
                     fontWeight:
-                        isSelected ? FontWeight.w600 : FontWeight.w400,
+                        isSelected ? FontWeight.w700 : FontWeight.w400,
                   ),
                 ),
               ],
@@ -336,8 +356,8 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   Widget _buildStarSelector() {
     return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: AppTheme.glassDecoration(borderRadius: 12),
+      padding: const EdgeInsets.all(14),
+      decoration: AppTheme.premiumCardDecoration(borderRadius: 14),
       child: Row(
         children: [
           const Text(
@@ -352,18 +372,20 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               padding: const EdgeInsets.only(left: 8),
               child: GestureDetector(
                 onTap: () => setState(() => _minStars = stars),
-                child: Container(
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 200),
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                      const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                   decoration: BoxDecoration(
-                    color: isSelected
-                        ? AppTheme.accentOrange.withOpacity(0.2)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
+                    gradient: isSelected
+                        ? AppTheme.amberGradient
+                        : null,
+                    color: isSelected ? null : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: isSelected
-                          ? AppTheme.accentOrange
-                          : Colors.white.withOpacity(0.08),
+                          ? Colors.transparent
+                          : Colors.white.withOpacity(0.06),
                     ),
                   ),
                   child: Row(
@@ -372,9 +394,9 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                         '$stars',
                         style: TextStyle(
                           color: isSelected
-                              ? AppTheme.accentOrange
+                              ? Colors.white
                               : AppTheme.textSecondary,
-                          fontWeight: FontWeight.w600,
+                          fontWeight: FontWeight.w700,
                         ),
                       ),
                       const SizedBox(width: 4),
@@ -382,7 +404,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                         Icons.star_rounded,
                         size: 16,
                         color: isSelected
-                            ? AppTheme.accentOrange
+                            ? Colors.white
                             : AppTheme.textMuted,
                       ),
                     ],
@@ -408,16 +430,22 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
               onTap: () => setState(() => _deadlineDays = days),
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
-                padding: const EdgeInsets.symmetric(vertical: 12),
+                padding: const EdgeInsets.symmetric(vertical: 14),
                 decoration: BoxDecoration(
-                  color: isSelected
-                      ? AppTheme.accentPurple.withOpacity(0.2)
-                      : AppTheme.surfaceDark,
-                  borderRadius: BorderRadius.circular(10),
+                  gradient: isSelected
+                      ? LinearGradient(
+                          colors: [
+                            AppTheme.accentPurple.withOpacity(0.2),
+                            AppTheme.accentBlue.withOpacity(0.1),
+                          ],
+                        )
+                      : null,
+                  color: isSelected ? null : const Color(0xFF0F172A),
+                  borderRadius: BorderRadius.circular(12),
                   border: Border.all(
                     color: isSelected
-                        ? AppTheme.accentPurple
-                        : Colors.white.withOpacity(0.08),
+                        ? AppTheme.accentPurple.withOpacity(0.4)
+                        : Colors.white.withOpacity(0.06),
                   ),
                 ),
                 child: Center(
@@ -429,7 +457,7 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                           : AppTheme.textSecondary,
                       fontSize: 13,
                       fontWeight:
-                          isSelected ? FontWeight.w600 : FontWeight.w400,
+                          isSelected ? FontWeight.w700 : FontWeight.w400,
                     ),
                   ),
                 ),
@@ -443,17 +471,28 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   Widget _buildCostSummary() {
     return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: AppTheme.glassDecoration(borderRadius: 14),
+      padding: const EdgeInsets.all(20),
+      decoration: AppTheme.premiumCardDecoration(borderRadius: 18),
       child: Column(
         children: [
           _buildCostRow('Yorum Ücreti', '${_reviewCount}x ₺${_pricePerReview.toStringAsFixed(0)}', '₺${_subtotal.toStringAsFixed(0)}'),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _buildCostRow('Komisyon (%15)', '', '₺${_commission.toStringAsFixed(0)}',
               color: AppTheme.accentOrange),
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 8),
-            child: Divider(color: Color(0xFF2A3050)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            child: Container(
+              height: 1,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    Colors.white.withOpacity(0),
+                    Colors.white.withOpacity(0.06),
+                    Colors.white.withOpacity(0),
+                  ],
+                ),
+              ),
+            ),
           ),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -462,18 +501,17 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                 'Toplam',
                 style: TextStyle(
                   fontSize: 16,
-                  fontWeight: FontWeight.w700,
+                  fontWeight: FontWeight.w800,
                   color: AppTheme.textPrimary,
                 ),
               ),
-              ShaderMask(
-                shaderCallback: (bounds) =>
-                    AppTheme.primaryGradient.createShader(bounds),
+              AppTheme.gradientText(
+                gradient: AppTheme.tealGradient,
                 child: Text(
                   '₺${_totalCost.toStringAsFixed(0)}',
                   style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
+                    fontSize: 22,
+                    fontWeight: FontWeight.w900,
                     color: Colors.white,
                   ),
                 ),

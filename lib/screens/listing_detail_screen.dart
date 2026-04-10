@@ -40,12 +40,25 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     debugPrint('listingAsync: hasValue=${listingAsync.hasValue}, isLoading=${listingAsync.isLoading}, hasError=${listingAsync.hasError}');
 
     return Scaffold(
+      backgroundColor: AppTheme.primaryDark,
       appBar: AppBar(
+        backgroundColor: AppTheme.primaryDark,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded),
           onPressed: () => context.pop(),
         ),
-        title: const Text('İlan Detayı'),
+        title: AppTheme.gradientText(
+          gradient: AppTheme.tealGradient,
+          child: const Text(
+            'İlan Detayı',
+            style: TextStyle(
+              fontSize: 22,
+              fontWeight: FontWeight.w800,
+              color: Colors.white,
+              letterSpacing: -0.5,
+            ),
+          ),
+        ),
       ),
       body: listingAsync.when(
         data: (listing) {
@@ -95,8 +108,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           'Gönderilen Reviewlar',
           style: TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppTheme.textPrimary,
+            letterSpacing: -0.3,
           ),
         ),
         const SizedBox(height: 12),
@@ -130,15 +144,22 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
   Widget _buildHeaderCard(ListingModel listing) {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [Color(0xFF1E2340), Color(0xFF151A30)],
+          colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.white.withOpacity(0.08)),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withOpacity(0.06)),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 8),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

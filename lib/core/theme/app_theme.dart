@@ -2,37 +2,59 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 class AppTheme {
-  // Brand Colors
-  static const Color primaryDark = Color(0xFF0A0E21);
-  static const Color surfaceDark = Color(0xFF111328);
-  static const Color cardDark = Color(0xFF1A1F38);
-  static const Color cardDarkLight = Color(0xFF222847);
+  // ═══════════════════════════════════════════
+  // BRAND COLORS — Premium Dark Navy Palette
+  // ═══════════════════════════════════════════
+  static const Color primaryDark = Color(0xFF0B1120);
+  static const Color surfaceDark = Color(0xFF111827);
+  static const Color cardDark = Color(0xFF1E293B);
+  static const Color cardDarkLight = Color(0xFF334155);
 
-  // Accent Colors
-  static const Color accentTeal = Color(0xFF00D1B2);
-  static const Color accentPurple = Color(0xFF7C3AED);
+  // ═══════════════════════════════════════════
+  // ACCENT COLORS — Vibrant & Premium
+  // ═══════════════════════════════════════════
+  static const Color accentTeal = Color(0xFF06D6A0);
+  static const Color accentCyan = Color(0xFF22D3EE);
+  static const Color accentPurple = Color(0xFF8B5CF6);
   static const Color accentBlue = Color(0xFF3B82F6);
   static const Color accentPink = Color(0xFFEC4899);
-  static const Color accentOrange = Color(0xFFF59E0B);
-  static const Color accentGreen = Color(0xFF10B981);
-  static const Color accentRed = Color(0xFFEF4444);
+  static const Color accentOrange = Color(0xFFFBBF24);
+  static const Color accentGreen = Color(0xFF34D399);
+  static const Color accentRed = Color(0xFFF87171);
+  static const Color accentAmber = Color(0xFFF59E0B);
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFFE2E8F0);
+  // ═══════════════════════════════════════════
+  // TEXT COLORS
+  // ═══════════════════════════════════════════
+  static const Color textPrimary = Color(0xFFF1F5F9);
   static const Color textSecondary = Color(0xFF94A3B8);
   static const Color textMuted = Color(0xFF64748B);
 
-  // Gradients
+  // ═══════════════════════════════════════════
+  // GRADIENTS
+  // ═══════════════════════════════════════════
   static const LinearGradient primaryGradient = LinearGradient(
-    colors: [accentPurple, accentTeal],
+    colors: [accentPurple, accentCyan],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient tealGradient = LinearGradient(
+    colors: [Color(0xFF06D6A0), Color(0xFF22D3EE)],
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+  );
+
+  static const LinearGradient amberGradient = LinearGradient(
+    colors: [Color(0xFFF59E0B), Color(0xFFFBBF24)],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
   static const LinearGradient cardGradient = LinearGradient(
     colors: [
-      Color(0xFF1A1F38),
-      Color(0xFF151A30),
+      Color(0xFF1E293B),
+      Color(0xFF0F172A),
     ],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
@@ -40,52 +62,118 @@ class AppTheme {
 
   static const LinearGradient heroGradient = LinearGradient(
     colors: [
-      Color(0xFF7C3AED),
+      Color(0xFF8B5CF6),
       Color(0xFF3B82F6),
-      Color(0xFF00D1B2),
+      Color(0xFF06D6A0),
     ],
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
   );
 
-  // Shadows
+  static const LinearGradient surfaceGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [
+      Color(0xFF0B1120),
+      Color(0xFF111827),
+    ],
+  );
+
+  // ═══════════════════════════════════════════
+  // SHADOWS
+  // ═══════════════════════════════════════════
   static List<BoxShadow> get cardShadow => [
         BoxShadow(
-          color: Colors.black.withOpacity(0.3),
-          blurRadius: 20,
+          color: Colors.black.withOpacity(0.4),
+          blurRadius: 24,
           offset: const Offset(0, 8),
         ),
       ];
 
   static List<BoxShadow> get glowShadow => [
         BoxShadow(
-          color: accentTeal.withOpacity(0.3),
-          blurRadius: 20,
+          color: accentTeal.withOpacity(0.25),
+          blurRadius: 24,
           offset: const Offset(0, 4),
         ),
       ];
 
-  // Border
+  static List<BoxShadow> glowShadowColor(Color color) => [
+        BoxShadow(
+          color: color.withOpacity(0.25),
+          blurRadius: 24,
+          offset: const Offset(0, 4),
+        ),
+      ];
+
+  // ═══════════════════════════════════════════
+  // DECORATIONS
+  // ═══════════════════════════════════════════
   static BorderSide get glassBorder => BorderSide(
-        color: Colors.white.withOpacity(0.08),
+        color: Colors.white.withOpacity(0.06),
         width: 1,
       );
 
-  // Glassmorphism decoration
   static BoxDecoration glassDecoration({
     double borderRadius = 16,
     Color? color,
   }) {
     return BoxDecoration(
-      color: color ?? cardDark.withOpacity(0.7),
+      color: color ?? const Color(0xFF1E293B).withOpacity(0.6),
       borderRadius: BorderRadius.circular(borderRadius),
       border: Border.all(
-        color: Colors.white.withOpacity(0.08),
+        color: Colors.white.withOpacity(0.06),
       ),
-      boxShadow: cardShadow,
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withOpacity(0.3),
+          blurRadius: 16,
+          offset: const Offset(0, 4),
+        ),
+      ],
     );
   }
 
+  /// Premium card with gradient border effect
+  static BoxDecoration premiumCardDecoration({
+    double borderRadius = 20,
+    Color? glowColor,
+  }) {
+    return BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Color(0xFF1E293B), Color(0xFF0F172A)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(borderRadius),
+      border: Border.all(
+        color: (glowColor ?? Colors.white).withOpacity(0.08),
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: (glowColor ?? Colors.black).withOpacity(0.15),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    );
+  }
+
+  /// Section title gradient text
+  static ShaderMask gradientText({
+    required Widget child,
+    Gradient? gradient,
+  }) {
+    return ShaderMask(
+      shaderCallback: (bounds) =>
+          (gradient ?? primaryGradient).createShader(bounds),
+      child: child,
+    );
+  }
+
+  // ═══════════════════════════════════════════
+  // THEME DATA
+  // ═══════════════════════════════════════════
   static ThemeData get darkTheme {
     return ThemeData(
       useMaterial3: true,
@@ -97,7 +185,7 @@ class AppTheme {
         secondary: accentPurple,
         surface: surfaceDark,
         error: accentRed,
-        onPrimary: Colors.white,
+        onPrimary: Color(0xFF0B1120),
         onSecondary: Colors.white,
         onSurface: textPrimary,
         onError: Colors.white,
@@ -112,6 +200,7 @@ class AppTheme {
           fontSize: 20,
           fontWeight: FontWeight.w700,
           color: textPrimary,
+          letterSpacing: -0.5,
         ),
         iconTheme: IconThemeData(color: textPrimary),
       ),
@@ -119,8 +208,8 @@ class AppTheme {
         color: cardDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: Colors.white.withOpacity(0.08)),
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: Colors.white.withOpacity(0.06)),
         ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
@@ -128,24 +217,24 @@ class AppTheme {
           backgroundColor: accentTeal,
           foregroundColor: primaryDark,
           elevation: 0,
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Inter',
             fontSize: 15,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: accentTeal,
-          side: const BorderSide(color: accentTeal, width: 1.5),
-          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          side: BorderSide(color: accentTeal.withOpacity(0.4), width: 1.5),
+          padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(14),
           ),
           textStyle: const TextStyle(
             fontFamily: 'Inter',
@@ -156,23 +245,23 @@ class AppTheme {
       ),
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: surfaceDark,
+        fillColor: const Color(0xFF0F172A),
         contentPadding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+            const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.08)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.06)),
         ),
         enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-          borderSide: BorderSide(color: Colors.white.withOpacity(0.08)),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.06)),
         ),
         focusedBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: accentTeal, width: 1.5),
         ),
         errorBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
           borderSide: const BorderSide(color: accentRed, width: 1.5),
         ),
         hintStyle: const TextStyle(
@@ -193,15 +282,15 @@ class AppTheme {
       ),
       chipTheme: ChipThemeData(
         backgroundColor: cardDark,
-        selectedColor: accentTeal.withOpacity(0.2),
+        selectedColor: accentTeal.withOpacity(0.15),
         labelStyle: const TextStyle(
           fontFamily: 'Inter',
           fontSize: 13,
           color: textSecondary,
         ),
-        side: BorderSide(color: Colors.white.withOpacity(0.08)),
+        side: BorderSide(color: Colors.white.withOpacity(0.06)),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
+          borderRadius: BorderRadius.circular(10),
         ),
       ),
       snackBarTheme: SnackBarThemeData(
@@ -211,14 +300,14 @@ class AppTheme {
           color: textPrimary,
         ),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
         ),
         behavior: SnackBarBehavior.floating,
       ),
       dialogTheme: DialogTheme(
-        backgroundColor: surfaceDark,
+        backgroundColor: const Color(0xFF1E293B),
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(20),
+          borderRadius: BorderRadius.circular(24),
         ),
       ),
     );

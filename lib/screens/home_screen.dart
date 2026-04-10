@@ -19,81 +19,140 @@ class HomeScreen extends ConsumerWidget {
     final displayName = user?.displayName ?? 'Kullanıcı';
 
     return Scaffold(
-      backgroundColor: AppTheme.surfaceDark,
+      backgroundColor: AppTheme.primaryDark,
       body: CustomScrollView(
         slivers: [
-          // Sade App Bar
-          SliverAppBar(
-            floating: true,
-            snap: true,
-            elevation: 0,
-            backgroundColor: AppTheme.surfaceDark,
-            title: Row(
-              children: [
-                CircleAvatar(
-                  radius: 20,
-                  backgroundColor: AppTheme.accentTeal.withOpacity(0.2),
-                  child: Text(
-                    displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
-                    style: const TextStyle(
-                      color: AppTheme.accentTeal,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 18,
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const Text(
-                      'Tekrar Hoşgeldin 👋',
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: AppTheme.textMuted,
-                        fontWeight: FontWeight.normal,
-                      ),
-                    ),
-                    Text(
-                      displayName.split(' ').first,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w700,
-                        color: AppTheme.textPrimary,
-                        letterSpacing: -0.5,
-                      ),
-                    ),
+          // Premium Header
+          SliverToBoxAdapter(
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(20, 60, 20, 24),
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    AppTheme.accentPurple.withOpacity(0.08),
+                    AppTheme.primaryDark,
+                    AppTheme.accentTeal.withOpacity(0.04),
                   ],
                 ),
-              ],
-            ),
-            actions: [
-              IconButton(
-                onPressed: () {},
-                icon: const Icon(Icons.notifications_none_rounded, color: AppTheme.textSecondary),
               ),
-              const SizedBox(width: 8),
-            ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Container(
+                        width: 48,
+                        height: 48,
+                        decoration: BoxDecoration(
+                          gradient: AppTheme.tealGradient,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: [
+                            BoxShadow(
+                              color: AppTheme.accentTeal.withOpacity(0.2),
+                              blurRadius: 12,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        child: Center(
+                          child: Text(
+                            displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontWeight: FontWeight.w800,
+                              fontSize: 20,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 14),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Tekrar Hoşgeldin 👋',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppTheme.textMuted,
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              displayName.split(' ').first,
+                              style: const TextStyle(
+                                fontSize: 22,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      Container(
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: AppTheme.cardDark.withOpacity(0.5),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: Colors.white.withOpacity(0.04)),
+                        ),
+                        child: const Icon(Icons.notifications_none_rounded, color: AppTheme.textSecondary, size: 22),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 24),
+                  // Quick Stats
+                  _buildQuickStats(ref),
+                ],
+              ),
+            ),
           ),
-          
-          const SliverToBoxAdapter(child: SizedBox(height: 16)),
 
           // Platform Filters
           SliverToBoxAdapter(
             child: _buildFilters(ref, selectedPlatform),
           ),
           // Section Title
-          const SliverToBoxAdapter(
+          SliverToBoxAdapter(
             child: Padding(
-              padding: EdgeInsets.fromLTRB(20, 24, 20, 16),
-              child: Text(
-                'Pazardaki İlanlar',
-                style: TextStyle(
-                  fontSize: 22,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary,
-                  letterSpacing: -0.5,
-                ),
+              padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
+              child: Row(
+                children: [
+                  AppTheme.gradientText(
+                    gradient: AppTheme.tealGradient,
+                    child: const Text(
+                      'Pazardaki İlanlar',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                        letterSpacing: -0.5,
+                      ),
+                    ),
+                  ),
+                  const Spacer(),
+                  listingsAsync.whenOrNull(
+                    data: (listings) => Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentTeal.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${listings.length} aktif',
+                        style: const TextStyle(
+                          color: AppTheme.accentTeal,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ) ?? const SizedBox(),
+                ],
               ),
             ),
           ),
@@ -136,8 +195,67 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 80)),
+          const SliverToBoxAdapter(child: SizedBox(height: 100)),
         ],
+      ),
+    );
+  }
+
+  Widget _buildQuickStats(WidgetRef ref) {
+    final userAsync = ref.watch(currentUserProvider);
+    return userAsync.whenOrNull(
+      data: (user) {
+        if (user == null) return const SizedBox();
+        return Row(
+          children: [
+            _buildStatChip(Icons.star_rounded, '${user.trustScore}', 'Trust', AppTheme.accentOrange),
+            const SizedBox(width: 8),
+            _buildStatChip(Icons.check_circle_rounded, '${user.completedReviews}', 'Reviewlar', AppTheme.accentTeal),
+            const SizedBox(width: 8),
+            _buildStatChip(Icons.account_balance_wallet_rounded, '₺${user.walletBalance.toStringAsFixed(0)}', 'Bakiye', AppTheme.accentPurple),
+          ],
+        );
+      },
+    ) ?? const SizedBox();
+  }
+
+  Widget _buildStatChip(IconData icon, String value, String label, Color color) {
+    return Expanded(
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 10),
+        decoration: BoxDecoration(
+          color: color.withOpacity(0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: color.withOpacity(0.1)),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, color: color, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    value,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: color,
+                    ),
+                  ),
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: AppTheme.textMuted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -177,11 +295,17 @@ class HomeScreen extends ConsumerWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 80,
-            height: 80,
+            width: 88,
+            height: 88,
             decoration: BoxDecoration(
-              color: AppTheme.cardDark,
-              borderRadius: BorderRadius.circular(20),
+              gradient: LinearGradient(
+                colors: [
+                  AppTheme.accentTeal.withOpacity(0.1),
+                  AppTheme.accentPurple.withOpacity(0.1),
+                ],
+              ),
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: Colors.white.withOpacity(0.04)),
             ),
             child: const Icon(
               Icons.search_off_rounded,
@@ -189,12 +313,12 @@ class HomeScreen extends ConsumerWidget {
               size: 40,
             ),
           ),
-          const SizedBox(height: 16),
+          const SizedBox(height: 20),
           const Text(
             'Henüz ilan yok',
             style: TextStyle(
               fontSize: 18,
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w700,
               color: AppTheme.textSecondary,
             ),
           ),

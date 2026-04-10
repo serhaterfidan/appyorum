@@ -65,14 +65,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
     final lang = ref.watch(localeProvider);
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
+              const Color(0xFF0B1120),
               AppTheme.primaryDark,
-              Color(0xFF1A0A3E),
-              AppTheme.primaryDark,
+              AppTheme.accentPurple.withOpacity(0.05),
             ],
           ),
         ),
@@ -89,36 +89,34 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                     children: [
                       // Logo
                       Container(
-                        width: 100,
-                        height: 100,
+                        width: 110,
+                        height: 110,
                         decoration: BoxDecoration(
-                          gradient: AppTheme.primaryGradient,
-                          borderRadius: BorderRadius.circular(24),
+                          gradient: AppTheme.tealGradient,
+                          borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
-                              color: AppTheme.accentTeal.withOpacity(0.4),
-                              blurRadius: 30,
-                              offset: const Offset(0, 10),
+                              color: AppTheme.accentTeal.withOpacity(0.35),
+                              blurRadius: 40,
+                              offset: const Offset(0, 12),
                             ),
                           ],
                         ),
                         child: const Icon(
                           Icons.rate_review_rounded,
                           color: Colors.white,
-                          size: 50,
+                          size: 52,
                         ),
                       ),
-                      const SizedBox(height: 24),
-                      ShaderMask(
-                        shaderCallback: (bounds) =>
-                            AppTheme.primaryGradient.createShader(bounds),
+                      const SizedBox(height: 28),
+                      AppTheme.gradientText(
                         child: const Text(
                           'AppYorum',
                           style: TextStyle(
-                            fontSize: 36,
+                            fontSize: 40,
                             fontWeight: FontWeight.w800,
                             color: Colors.white,
-                            letterSpacing: -1,
+                            letterSpacing: -1.5,
                           ),
                         ),
                       ),

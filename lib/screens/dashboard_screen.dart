@@ -17,91 +17,120 @@ class DashboardScreen extends ConsumerWidget {
     final pendingAsync = ref.watch(pendingApprovalsProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Dashboard'),
-      ),
-      body: userAsync.when(
-        data: (user) {
-          if (user == null) {
-            return const Center(
-              child: Text('Giriş yapın', style: TextStyle(color: AppTheme.textSecondary)),
-            );
-          }
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              // Summary Cards
-              _buildSummaryRow(user.createdListings, user.completedReviews,
-                  user.trustScore),
-              const SizedBox(height: 24),
-
-              // Pending Approvals
-              pendingAsync.when(
-                data: (pending) {
-                  if (pending.isEmpty) return const SizedBox();
-                  return Column(
+      backgroundColor: AppTheme.primaryDark,
+      body: CustomScrollView(
+        slivers: [
+          SliverAppBar(
+            floating: true,
+            snap: true,
+            backgroundColor: AppTheme.primaryDark,
+            title: AppTheme.gradientText(
+              gradient: AppTheme.tealGradient,
+              child: const Text(
+                'Dashboard',
+                style: TextStyle(
+                  fontSize: 24,
+                  fontWeight: FontWeight.w800,
+                  color: Colors.white,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: userAsync.when(
+              data: (user) {
+                if (user == null) {
+                  return const Center(
+                    child: Padding(
+                      padding: EdgeInsets.all(40),
+                      child: Text('Giriş yapın', style: TextStyle(color: AppTheme.textSecondary)),
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildSectionHeader(
-                          '⏳ Onay Bekleyenler', pending.length),
+                      // Summary Cards
+                      _buildSummaryRow(user.createdListings, user.completedReviews,
+                          user.trustScore),
+                      const SizedBox(height: 28),
+
+                      // Pending Approvals
+                      pendingAsync.when(
+                        data: (pending) {
+                          if (pending.isEmpty) return const SizedBox();
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildSectionHeader(
+                                  '⏳ Onay Bekleyenler', pending.length),
+                              const SizedBox(height: 12),
+                              ...pending
+                                  .map((r) => _buildPendingCard(context, r))
+                                  .toList(),
+                              const SizedBox(height: 28),
+                            ],
+                          );
+                        },
+                        loading: () => const SizedBox(),
+                        error: (_, __) => const SizedBox(),
+                      ),
+
+                      // My Listings
+                      _buildSectionHeader('📋 İlanlarım', null),
                       const SizedBox(height: 12),
-                      ...pending
-                          .map((r) => _buildPendingCard(context, r))
-                          .toList(),
-                      const SizedBox(height: 24),
+                      myListingsAsync.when(
+                        data: (listings) {
+                          if (listings.isEmpty) {
+                            return _buildEmptyCard(
+                              'Henüz ilan oluşturmadınız',
+                              'İlk ilanınızı oluşturun ve reviewer\'ları çekin!',
+                              Icons.post_add_rounded,
+                            );
+                          }
+                          return Column(
+                            children:
+                                listings.map((l) => _buildMyListingCard(context, l)).toList(),
+                          );
+                        },
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => Text('Hata: $e'),
+                      ),
+                      const SizedBox(height: 28),
+
+                      // My Reviews
+                      _buildSectionHeader('✍️ Görevlerim', null),
+                      const SizedBox(height: 12),
+                      myReviewsAsync.when(
+                        data: (reviews) {
+                          if (reviews.isEmpty) {
+                            return _buildEmptyCard(
+                              'Henüz review yapmadınız',
+                              'Aktif ilanlardan görev alarak para kazanın!',
+                              Icons.rate_review_rounded,
+                            );
+                          }
+                          return Column(
+                            children:
+                                reviews.map((r) => _buildMyReviewCard(context, r)).toList(),
+                          );
+                        },
+                        loading: () => const Center(child: CircularProgressIndicator()),
+                        error: (e, _) => Text('Hata: $e'),
+                      ),
+                      const SizedBox(height: 100),
                     ],
-                  );
-                },
-                loading: () => const SizedBox(),
-                error: (_, __) => const SizedBox(),
-              ),
-
-              // My Listings
-              _buildSectionHeader('📋 İlanlarım', null),
-              const SizedBox(height: 12),
-              myListingsAsync.when(
-                data: (listings) {
-                  if (listings.isEmpty) {
-                    return _buildEmptyCard(
-                      'Henüz ilan oluşturmadınız',
-                      'İlk ilanınızı oluşturun ve reviewer\'ları çekin!',
-                    );
-                  }
-                  return Column(
-                    children:
-                        listings.map((l) => _buildMyListingCard(context, l)).toList(),
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Text('Hata: $e'),
-              ),
-              const SizedBox(height: 24),
-
-              // My Reviews
-              _buildSectionHeader('✍️ Görevlerim', null),
-              const SizedBox(height: 12),
-              myReviewsAsync.when(
-                data: (reviews) {
-                  if (reviews.isEmpty) {
-                    return _buildEmptyCard(
-                      'Henüz review yapmadınız',
-                      'Aktif ilanlardan görev alarak para kazanın!',
-                    );
-                  }
-                  return Column(
-                    children:
-                        reviews.map((r) => _buildMyReviewCard(context, r)).toList(),
-                  );
-                },
-                loading: () => const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Text('Hata: $e'),
-              ),
-              const SizedBox(height: 80),
-            ],
-          );
-        },
-        loading: () => const Center(child: CircularProgressIndicator()),
-        error: (e, _) => Center(child: Text('Hata: $e')),
+                  ),
+                );
+              },
+              loading: () => const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator())),
+              error: (e, _) => Center(child: Text('Hata: $e')),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -125,20 +154,34 @@ class DashboardScreen extends ConsumerWidget {
       String label, String value, Color color, IconData icon) {
     return Expanded(
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
-          color: color.withOpacity(0.1),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: color.withOpacity(0.15)),
+          gradient: LinearGradient(
+            colors: [
+              color.withOpacity(0.12),
+              color.withOpacity(0.04),
+            ],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: color.withOpacity(0.12)),
         ),
         child: Column(
           children: [
-            Icon(icon, color: color, size: 24),
-            const SizedBox(height: 8),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: color.withOpacity(0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(icon, color: color, size: 20),
+            ),
+            const SizedBox(height: 10),
             Text(
               value,
               style: TextStyle(
-                fontSize: 22,
+                fontSize: 24,
                 fontWeight: FontWeight.w800,
                 color: color,
               ),
@@ -149,6 +192,7 @@ class DashboardScreen extends ConsumerWidget {
               style: const TextStyle(
                 fontSize: 11,
                 color: AppTheme.textMuted,
+                fontWeight: FontWeight.w500,
               ),
             ),
           ],
@@ -164,22 +208,25 @@ class DashboardScreen extends ConsumerWidget {
           title,
           style: const TextStyle(
             fontSize: 18,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w800,
             color: AppTheme.textPrimary,
+            letterSpacing: -0.3,
           ),
         ),
         if (count != null) ...[
-          const SizedBox(width: 8),
+          const SizedBox(width: 10),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
             decoration: BoxDecoration(
-              color: AppTheme.accentRed.withOpacity(0.2),
+              gradient: const LinearGradient(
+                colors: [Color(0xFFF87171), Color(0xFFEF4444)],
+              ),
               borderRadius: BorderRadius.circular(10),
             ),
             child: Text(
               '$count',
               style: const TextStyle(
-                color: AppTheme.accentRed,
+                color: Colors.white,
                 fontSize: 12,
                 fontWeight: FontWeight.w700,
               ),
@@ -190,18 +237,27 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildEmptyCard(String title, String subtitle) {
+  Widget _buildEmptyCard(String title, String subtitle, IconData icon) {
     return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: AppTheme.glassDecoration(),
+      padding: const EdgeInsets.all(24),
+      decoration: AppTheme.premiumCardDecoration(),
       child: Column(
         children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: AppTheme.accentTeal.withOpacity(0.08),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: Icon(icon, color: AppTheme.accentTeal.withOpacity(0.4), size: 28),
+          ),
+          const SizedBox(height: 12),
           Text(
             title,
             style: const TextStyle(
               color: AppTheme.textSecondary,
               fontSize: 15,
-              fontWeight: FontWeight.w500,
+              fontWeight: FontWeight.w600,
             ),
           ),
           const SizedBox(height: 4),
@@ -221,16 +277,26 @@ class DashboardScreen extends ConsumerWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: AppTheme.accentOrange.withOpacity(0.08),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppTheme.accentOrange.withOpacity(0.15)),
+        gradient: LinearGradient(
+          colors: [
+            AppTheme.accentOrange.withOpacity(0.08),
+            AppTheme.accentAmber.withOpacity(0.03),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppTheme.accentOrange.withOpacity(0.12)),
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-        leading: const CircleAvatar(
-          backgroundColor: AppTheme.cardDarkLight,
-          child: Icon(Icons.pending_actions_rounded,
-              color: AppTheme.accentOrange, size: 20),
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            gradient: AppTheme.amberGradient,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(Icons.pending_actions_rounded,
+              color: Colors.white, size: 20),
         ),
         title: Text(
           review.reviewerName,
@@ -254,15 +320,22 @@ class DashboardScreen extends ConsumerWidget {
   Widget _buildMyListingCard(BuildContext context, ListingModel listing) {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: AppTheme.glassDecoration(),
+      decoration: AppTheme.premiumCardDecoration(
+        glowColor: listing.status == ListingStatus.active ? AppTheme.accentGreen : null,
+      ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         leading: Container(
           width: 44,
           height: 44,
           decoration: BoxDecoration(
-            color: AppTheme.accentPurple.withOpacity(0.15),
-            borderRadius: BorderRadius.circular(10),
+            gradient: LinearGradient(
+              colors: [
+                AppTheme.accentPurple.withOpacity(0.15),
+                AppTheme.accentBlue.withOpacity(0.08),
+              ],
+            ),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Center(
             child: listing.platform.buildIcon(size: 22),
@@ -271,7 +344,7 @@ class DashboardScreen extends ConsumerWidget {
         title: Text(
           listing.appName,
           style: const TextStyle(
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w700,
             fontSize: 14,
             color: AppTheme.textPrimary,
           ),
@@ -280,14 +353,23 @@ class DashboardScreen extends ConsumerWidget {
           '${listing.completedReviews}/${listing.requestedReviews} tamamlandı',
           style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
         ),
-        trailing: Text(
-          listing.status.displayName,
-          style: TextStyle(
-            color: listing.status == ListingStatus.active
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+            color: (listing.status == ListingStatus.active
                 ? AppTheme.accentGreen
-                : AppTheme.textMuted,
-            fontSize: 12,
-            fontWeight: FontWeight.w600,
+                : AppTheme.textMuted).withOpacity(0.1),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Text(
+            listing.status.displayName,
+            style: TextStyle(
+              color: listing.status == ListingStatus.active
+                  ? AppTheme.accentGreen
+                  : AppTheme.textMuted,
+              fontSize: 12,
+              fontWeight: FontWeight.w600,
+            ),
           ),
         ),
         onTap: () => context.push('/listing/${listing.id}'),
@@ -296,24 +378,37 @@ class DashboardScreen extends ConsumerWidget {
   }
 
   Widget _buildMyReviewCard(BuildContext context, ReviewModel review) {
+    Color statusColor;
+    switch (review.status) {
+      case ReviewStatus.approved:
+        statusColor = AppTheme.accentGreen;
+        break;
+      case ReviewStatus.rejected:
+        statusColor = AppTheme.accentRed;
+        break;
+      default:
+        statusColor = AppTheme.accentOrange;
+    }
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
-      decoration: AppTheme.glassDecoration(),
+      decoration: AppTheme.premiumCardDecoration(),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-        leading: CircleAvatar(
-          backgroundColor: AppTheme.cardDarkLight,
+        leading: Container(
+          width: 40,
+          height: 40,
+          decoration: BoxDecoration(
+            color: statusColor.withOpacity(0.1),
+            borderRadius: BorderRadius.circular(10),
+          ),
           child: Icon(
             review.status == ReviewStatus.approved
                 ? Icons.check_circle_rounded
                 : review.status == ReviewStatus.rejected
                     ? Icons.cancel_rounded
                     : Icons.schedule_rounded,
-            color: review.status == ReviewStatus.approved
-                ? AppTheme.accentGreen
-                : review.status == ReviewStatus.rejected
-                    ? AppTheme.accentRed
-                    : AppTheme.accentOrange,
+            color: statusColor,
             size: 20,
           ),
         ),
@@ -327,7 +422,7 @@ class DashboardScreen extends ConsumerWidget {
         ),
         subtitle: Text(
           review.status.displayName,
-          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+          style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.w500),
         ),
         trailing: const Icon(Icons.arrow_forward_rounded,
             color: AppTheme.textMuted, size: 18),
