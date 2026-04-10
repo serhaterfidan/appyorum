@@ -703,18 +703,27 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           // Screenshot
           if (review.screenshotUrl != null) ...[
             const SizedBox(height: 12),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(10),
-              child: CachedNetworkImage(
-                imageUrl: review.screenshotUrl!,
-                height: 200,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                placeholder: (_, __) => Container(
-                  height: 200,
-                  color: AppTheme.surfaceDark,
-                  child: const Center(child: CircularProgressIndicator()),
+            GestureDetector(
+              onTap: () => _showFullScreenshot(review.screenshotUrl!),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: CachedNetworkImage(
+                  imageUrl: review.screenshotUrl!,
+                  width: double.infinity,
+                  fit: BoxFit.fitWidth,
+                  placeholder: (_, __) => Container(
+                    height: 200,
+                    color: AppTheme.surfaceDark,
+                    child: const Center(child: CircularProgressIndicator()),
+                  ),
                 ),
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Center(
+              child: Text(
+                'Büyütmek için dokunun',
+                style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
               ),
             ),
           ],
@@ -849,6 +858,9 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           .read(databaseServiceProvider)
           .submitReview(review.id, url);
 
+      // Force refresh reviews list
+      ref.invalidate(listingReviewsProvider(widget.listingId));
+
       if (mounted) {
         ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -865,6 +877,53 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     } finally {
       if (mounted) setState(() => _isSubmitting = false);
     }
+  }
+
+  void _showFullScreenshot(String imageUrl) {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding: const EdgeInsets.all(8),
+        child: Stack(
+          children: [
+            Center(
+              child: InteractiveViewer(
+                minScale: 0.5,
+                maxScale: 4.0,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: CachedNetworkImage(
+                    imageUrl: imageUrl,
+                    fit: BoxFit.contain,
+                    placeholder: (_, __) => const SizedBox(
+                      width: 60,
+                      height: 60,
+                      child: Center(child: CircularProgressIndicator()),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 8,
+              right: 8,
+              child: GestureDetector(
+                onTap: () => Navigator.pop(ctx),
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.6),
+                    shape: BoxShape.circle,
+                  ),
+                  child: const Icon(Icons.close, color: Colors.white, size: 22),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Future<void> _approveReview(ReviewModel review) async {

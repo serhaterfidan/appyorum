@@ -115,8 +115,8 @@ final filteredListingsProvider = StreamProvider.family<List<ListingModel>, Revie
 // ============ REVIEWS ============
 
 final listingReviewsProvider =
-    FutureProvider.family<List<ReviewModel>, String>((ref, listingId) async {
-  return await ref.read(databaseServiceProvider).getReviewsForListingFuture(listingId);
+    StreamProvider.family<List<ReviewModel>, String>((ref, listingId) {
+  return ref.read(databaseServiceProvider).getReviewsForListing(listingId);
 });
 
 final myReviewsProvider = StreamProvider<List<ReviewModel>>((ref) {
