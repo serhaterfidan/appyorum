@@ -92,7 +92,6 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                         width: 110,
                         height: 110,
                         decoration: BoxDecoration(
-                          gradient: AppTheme.tealGradient,
                           borderRadius: BorderRadius.circular(28),
                           boxShadow: [
                             BoxShadow(
@@ -102,10 +101,14 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
                             ),
                           ],
                         ),
-                        child: const Icon(
-                          Icons.rate_review_rounded,
-                          color: Colors.white,
-                          size: 52,
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(28),
+                          child: Image.asset(
+                            'assets/images/app_icon.png',
+                            width: 110,
+                            height: 110,
+                            fit: BoxFit.cover,
+                          ),
                         ),
                       ),
                       const SizedBox(height: 28),

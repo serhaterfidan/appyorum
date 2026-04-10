@@ -49,7 +49,15 @@ class MainShell extends StatelessWidget {
                           borderRadius: BorderRadius.circular(14),
                           boxShadow: AppTheme.glowShadow,
                         ),
-                        child: const Icon(Icons.rate_review_rounded, color: Colors.white, size: 24),
+                        child: ClipRRect(
+                          borderRadius: BorderRadius.circular(14),
+                          child: Image.asset(
+                            'assets/images/app_icon.png',
+                            width: 48,
+                            height: 48,
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                       ),
                       const SizedBox(height: 32),
                       _DesktopNavItem(

@@ -301,10 +301,14 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
               ),
             ],
           ),
-          child: const Icon(
-            Icons.rate_review_rounded,
-            color: Colors.white,
-            size: 40,
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(22),
+            child: Image.asset(
+              'assets/images/app_icon.png',
+              width: 80,
+              height: 80,
+              fit: BoxFit.cover,
+            ),
           ),
         ),
         const SizedBox(height: 16),
