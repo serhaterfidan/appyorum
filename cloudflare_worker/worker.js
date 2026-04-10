@@ -281,7 +281,7 @@ async function processPendingDeposits(env) {
     }
   }
 
-  return \`Tarama Bitti. Onaylanan Fatura Sayısı: \${matchedCount}\`;
+  return `Tarama Bitti. Onaylanan Fatura Sayısı: ${matchedCount}`;
 }
 
 async function completeDeposit(env, intentId, intentData, txHash) {
