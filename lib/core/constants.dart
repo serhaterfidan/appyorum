@@ -43,8 +43,8 @@ class AppConstants {
   // Crypto Constants
   static const String masterUsdtWallet = '0xa7cc464e8f3e82919b4a3bea8ee3df56ec265634'; // Şirket Binance Adresi
   static const double usdToTryRate = 32.5; // USDT -> TRY Kuru (Dinamik yapılabilir)
-  static const double minWithdrawUsdt = 15.0; // Minimum Çekim (Dolar)
-  static const double minWithdrawTry = minWithdrawUsdt * usdToTryRate;
+  static const double minWithdrawTry = 500.0; // Minimum Çekim (TL)
+  static const double minWithdrawUsdt = minWithdrawTry / usdToTryRate; // Çekimin USDT karşılığı
   
   // API Keys
   static const String mailgunApiKey = 'bdb9b6f05efc3e48cc58d638481bf648-415ae7fb-f968fc69';
