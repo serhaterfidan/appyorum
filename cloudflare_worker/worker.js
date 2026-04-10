@@ -292,5 +292,16 @@ async function completeDeposit(env, intentId, intentData, txHash) {
       body: JSON.stringify({ walletBalance: newBalance }),
       headers: { 'Content-Type': 'application/json' }
     });
+
+    if (intentData.txId) {
+      await fetch(`${env.FIREBASE_DB_URL}/transactions/${intentData.txId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ 
+          description: 'Bakiye Yükleme (Tamamlandı)',
+          balanceAfter: newBalance
+        }),
+        headers: { 'Content-Type': 'application/json' }
+      });
+    }
   }
 }

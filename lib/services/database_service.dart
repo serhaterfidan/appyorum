@@ -17,19 +17,21 @@ class DatabaseService {
   Future<void> createDepositIntent(
       String userId, double amountTry, double exactAmountUsdt) async {
     final intentRef = _db.ref().child(AppConstants.depositIntentsCollection).push();
+    final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
+
     await intentRef.set({
       'userId': userId,
       'amountTry': amountTry,
-      'exactAmountUsdt': exactAmountUsdt, // Küsüratlı eşleşecek ödeme (örn: 10.0014)
-      'status': 'pending', //pending, completed, expired
+      'exactAmountUsdt': exactAmountUsdt,
+      'status': 'pending',
       'createdAt': ServerValue.timestamp,
+      'txId': txRef.key, // Worker onaylayinca bu islemi de Tamamlandi yapacak
     });
     
     // Add a WalletTransaction for history (Pending Deposit)
     final userSnap = await _db.ref().child(AppConstants.usersCollection).child(userId).child('walletBalance').get();
     final currentBalance = (userSnap.value as num?)?.toDouble() ?? 0.0;
     
-    final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
     await txRef.set({
       'userId': userId,
       'amount': amountTry,
