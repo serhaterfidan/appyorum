@@ -721,30 +721,80 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               _buildReviewStatusBadge(review.status),
             ],
           ),
-          // Screenshot
+          // Screenshot Attachment
           if (review.screenshotUrl != null) ...[
             const SizedBox(height: 12),
             GestureDetector(
               onTap: () => _showFullScreenshot(review.screenshotUrl!),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: CachedNetworkImage(
-                  imageUrl: review.screenshotUrl!,
-                  width: double.infinity,
-                  fit: BoxFit.fitWidth,
-                  placeholder: (_, __) => Container(
-                    height: 200,
-                    color: AppTheme.surfaceDark,
-                    child: const Center(child: CircularProgressIndicator()),
-                  ),
+              child: Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: AppTheme.surfaceDark.withOpacity(0.5),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white.withOpacity(0.06)),
                 ),
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Center(
-              child: Text(
-                'Büyütmek için dokunun',
-                style: TextStyle(color: AppTheme.textMuted, fontSize: 11),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 48,
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryDark,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: CachedNetworkImage(
+                          imageUrl: review.screenshotUrl!,
+                          fit: BoxFit.cover,
+                          placeholder: (_, __) => const Center(
+                            child: SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: const [
+                          Text(
+                            'Ekran Görüntüsü',
+                            style: TextStyle(
+                              color: AppTheme.textPrimary,
+                              fontWeight: FontWeight.w600,
+                              fontSize: 14,
+                            ),
+                          ),
+                          SizedBox(height: 2),
+                          Text(
+                            'Büyütmek için dokunun',
+                            style: TextStyle(
+                              color: AppTheme.textMuted,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentTeal.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: const Icon(
+                        Icons.fullscreen_rounded,
+                        color: AppTheme.accentTeal,
+                        size: 20,
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
