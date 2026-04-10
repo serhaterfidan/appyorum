@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import '../core/theme/app_theme.dart';
 import '../providers/providers.dart';
 import '../core/i18n/app_translations.dart';
@@ -60,9 +61,25 @@ class _AuthScreenState extends ConsumerState<AuthScreen> with WidgetsBindingObse
       await ref.read(authServiceProvider).signInWithApple();
       if (mounted) context.go('/');
     } catch (e) {
+      debugPrint('Apple Sign-In error: ${e.runtimeType}: $e');
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(_getErrorMessage(e.toString()))),
+        showDialog(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Apple Giriş Hatası'),
+            content: SingleChildScrollView(
+              child: Text(
+                'Tür: ${e.runtimeType}\n\n$e',
+                style: const TextStyle(fontSize: 13),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('Tamam'),
+              ),
+            ],
+          ),
         );
       }
     } finally {

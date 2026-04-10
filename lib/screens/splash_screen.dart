@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../core/theme/app_theme.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/providers.dart';
@@ -40,10 +39,12 @@ class _SplashScreenState extends ConsumerState<SplashScreen>
   Future<void> _handleRedirectAndNavigate() async {
     try {
       // Apple Sign-In redirect sonucunu kontrol et (web)
-      final result = await FirebaseAuth.instance.getRedirectResult();
-      if (result.user != null) {
-        // Redirect ile giriş yapılmış, kullanıcı kaydını oluştur
-        await ref.read(authServiceProvider).createMissingUser(result.user!);
+      // Bu, signInWithRedirect sonrası sayfa yeniden yüklendiğinde çalışır
+      final authService = ref.read(authServiceProvider);
+      final redirectUser = await authService.handleRedirectResult();
+      if (redirectUser != null) {
+        debugPrint('Redirect sign-in successful: ${redirectUser.uid}');
+        // Auth state değişti, router otomatik yönlendirecek
       }
     } catch (e) {
       debugPrint('Redirect result check error: $e');

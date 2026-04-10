@@ -751,11 +751,42 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             const SizedBox(height: 12),
             SizedBox(
               width: double.infinity,
-              child: OutlinedButton.icon(
-                onPressed: () => _uploadScreenshot(review),
-                icon: const Icon(Icons.upload_rounded, size: 18),
-                label: const Text('Ekran Görüntüsü Yükle'),
-              ),
+              child: _isSubmitting
+                  ? Container(
+                      height: 48,
+                      decoration: BoxDecoration(
+                        color: AppTheme.accentTeal.withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(12),
+                        border: Border.all(color: AppTheme.accentTeal.withOpacity(0.3)),
+                      ),
+                      child: const Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          SizedBox(
+                            width: 18,
+                            height: 18,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppTheme.accentTeal,
+                            ),
+                          ),
+                          SizedBox(width: 10),
+                          Text(
+                            'Yükleniyor...',
+                            style: TextStyle(
+                              color: AppTheme.accentTeal,
+                              fontSize: 14,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  : OutlinedButton.icon(
+                      onPressed: () => _uploadScreenshot(review),
+                      icon: const Icon(Icons.upload_rounded, size: 18),
+                      label: const Text('Ekran Görüntüsü Yükle'),
+                    ),
             ),
           ],
         ],

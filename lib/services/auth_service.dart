@@ -145,25 +145,38 @@ class AuthService {
     appleProvider.addScope('name');
 
     if (kIsWeb) {
-      // Web'de önce popup dene, başarısız olursa redirect yap
-      try {
-        userCredential = await _auth.signInWithPopup(appleProvider);
-      } catch (popupError) {
-        debugPrint('Apple popup sign-in failed, trying redirect: $popupError');
-        // Redirect yöntemiyle giriş dene
-        await _auth.signInWithRedirect(appleProvider);
-        // Redirect sonrası getRedirectResult ile sonucu al
-        userCredential = await _auth.getRedirectResult().then((result) {
-          if (result.user == null) {
-            throw Exception('Apple ile giriş iptal edildi');
-          }
-          return result;
-        });
-      }
+      debugPrint('Apple Sign-In: trying popup...');
+      userCredential = await _auth.signInWithPopup(appleProvider);
+      debugPrint('Apple Sign-In popup success: ${userCredential.user?.uid}');
     } else {
       userCredential = await _auth.signInWithProvider(appleProvider);
     }
 
+    return await _createOrUpdateUser(userCredential);
+  }
+
+  // Redirect sonrası çağrılır (splash_screen'den)
+  Future<UserModel?> handleRedirectResult() async {
+    if (!kIsWeb) return null;
+    
+    try {
+      debugPrint('Checking redirect result...');
+      final result = await _auth.getRedirectResult();
+      
+      if (result.user != null) {
+        debugPrint('Redirect result found user: ${result.user!.uid}');
+        return await _createOrUpdateUser(result);
+      }
+      
+      debugPrint('No redirect result found');
+      return null;
+    } catch (e) {
+      debugPrint('Redirect result error: $e');
+      return null;
+    }
+  }
+
+  Future<UserModel> _createOrUpdateUser(UserCredential userCredential) async {
     final snapshot = await _db
         .ref()
         .child(AppConstants.usersCollection)
