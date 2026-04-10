@@ -13,17 +13,6 @@ class ProfileScreen extends ConsumerStatefulWidget {
 }
 
 class _ProfileScreenState extends ConsumerState<ProfileScreen> {
-  bool _isEditing = false;
-  final _nameController = TextEditingController();
-  final _bioController = TextEditingController();
-
-  @override
-  void dispose() {
-    _nameController.dispose();
-    _bioController.dispose();
-    super.dispose();
-  }
-
   @override
   Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserProvider);
@@ -70,11 +59,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                     padding: EdgeInsets.all(40),
                     child: Text('Giriş yapın'),
                   ));
-                }
-
-                if (!_isEditing) {
-                  _nameController.text = user.displayName;
-                  _bioController.text = user.bio ?? '';
                 }
 
                 return Padding(
@@ -155,73 +139,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
                           user.walletBalance),
                       const SizedBox(height: 28),
 
-                      // Edit Form
-                      Container(
-                        padding: const EdgeInsets.all(24),
-                        decoration: AppTheme.premiumCardDecoration(),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                const Text(
-                                  'Profil Bilgileri',
-                                  style: TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w700,
-                                    color: AppTheme.textPrimary,
-                                  ),
-                                ),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    gradient: _isEditing ? AppTheme.tealGradient : null,
-                                    color: _isEditing ? null : AppTheme.cardDark,
-                                    borderRadius: BorderRadius.circular(10),
-                                  ),
-                                  child: TextButton(
-                                    onPressed: () {
-                                      if (_isEditing) {
-                                        _saveProfile();
-                                      }
-                                      setState(() => _isEditing = !_isEditing);
-                                    },
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: _isEditing ? Colors.white : AppTheme.accentTeal,
-                                    ),
-                                    child: Text(_isEditing ? 'Kaydet' : 'Düzenle'),
-                                  ),
-                                ),
-                              ],
-                            ),
-                            const SizedBox(height: 16),
-                            TextField(
-                              controller: _nameController,
-                              enabled: _isEditing,
-                              decoration: const InputDecoration(
-                                labelText: 'Ad Soyad',
-                                prefixIcon: Icon(Icons.person_outline, size: 20),
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            TextField(
-                              controller: _bioController,
-                              enabled: _isEditing,
-                              maxLines: 3,
-                              decoration: const InputDecoration(
-                                labelText: 'Hakkımda',
-                                hintText: 'Kendinizi tanıtın...',
-                                alignLabelWithHint: true,
-                                prefixIcon: Padding(
-                                  padding: EdgeInsets.only(bottom: 40),
-                                  child: Icon(Icons.info_outline, size: 20),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 100),
                     ],
                   ),
                 );
@@ -357,31 +274,6 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         ),
       ),
     );
-  }
-
-  Future<void> _saveProfile() async {
-    try {
-      final user = ref.read(currentUserProvider).value;
-      if (user == null) return;
-
-      await ref.read(authServiceProvider).updateProfile(
-            uid: user.uid,
-            displayName: _nameController.text.trim(),
-            bio: _bioController.text.trim(),
-          );
-
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Profil güncellendi! ✅')),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e')),
-        );
-      }
-    }
   }
 
   Future<void> _signOut() async {

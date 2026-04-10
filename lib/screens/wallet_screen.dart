@@ -406,7 +406,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               height: 48,
               child: ElevatedButton(
                 onPressed: () => _generateCryptoPayment(ctx),
-                child: const Text('Ödeme Adresi Oluştur'),
+                child: const Text('Ödeme Talebi Oluştur'),
               ),
             ),
           ],

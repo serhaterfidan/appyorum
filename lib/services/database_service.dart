@@ -158,6 +158,61 @@ class DatabaseService {
     await _db.ref().child(AppConstants.listingsCollection).child(listingId).update(data);
   }
 
+  Future<void> stopListing(ListingModel listing, UserModel owner) async {
+    // 1. Get pending reviews
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.reviewsCollection)
+        .orderByChild('listingId')
+        .equalTo(listing.id)
+        .get();
+
+    int pendingCount = 0;
+    if (snapshot.exists && snapshot.value != null) {
+      final data = snapshot.value as Map<dynamic, dynamic>;
+      for (final value in data.values) {
+        if (value['status'] == ReviewStatus.submitted.name) {
+          pendingCount++;
+        }
+      }
+    }
+
+    // 2. Calculate remaining budget to refund
+    final remainingReviews = (listing.targetReviews - listing.completedReviews - pendingCount).toInt();
+    if (remainingReviews > 0) {
+      final pricePerReview = listing.pricePerReview;
+      final commissionRate = listing.commission;
+      final perCost = pricePerReview * (1 + commissionRate);
+      final refundAmount = remainingReviews * perCost;
+
+      // 3. Update wallet and escrow
+      final newWallet = owner.walletBalance + refundAmount;
+      final newEscrow = owner.escrowBalance - refundAmount;
+      
+      await updateUserBalance(owner.id, newWallet);
+      await updateUserEscrow(owner.id, newEscrow);
+
+      // 4. Add transaction history
+      final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
+      await txRef.set({
+        'userId': owner.id,
+        'amount': refundAmount,
+        'balanceAfter': newWallet,
+        'type': TransactionType.deposit.name,
+        'createdAt': ServerValue.timestamp,
+        'description': 'İlan İptal İadesi',
+        'relatedId': listing.id,
+      });
+    }
+
+    // 5. Update listing status and target
+    final newTarget = listing.completedReviews + pendingCount;
+    await _db.ref().child(AppConstants.listingsCollection).child(listing.id).update({
+      'status': ListingStatus.cancelled.name,
+      'targetReviews': newTarget > 0 ? newTarget : 0,
+    });
+  }
+
   Stream<List<ListingModel>> getListingsByPlatform(ReviewPlatform platform) {
     return _db
         .ref()

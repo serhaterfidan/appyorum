@@ -101,6 +101,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         if (!isOwner && listing.status == ListingStatus.active && listing.remainingReviews > 0)
           _buildAcceptButton(listing),
         
+        // Cancel Listing Button for Owner
+        if (isOwner && listing.status == ListingStatus.active)
+          _buildOwnerCancelButton(context, listing),
+
         const SizedBox(height: 24),
 
         // Reviews Section
@@ -995,6 +999,75 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildOwnerCancelButton(BuildContext context, ListingModel listing) {
+    return Container(
+      margin: const EdgeInsets.only(top: 8),
+      width: double.infinity,
+      height: 52,
+      child: OutlinedButton.icon(
+        onPressed: () => _confirmCancelListing(context, listing),
+        icon: const Icon(Icons.cancel_outlined, size: 20),
+        label: const Text('İlanı Erken Bitir (İade Al)'),
+        style: OutlinedButton.styleFrom(
+          foregroundColor: AppTheme.accentRed,
+          side: const BorderSide(color: AppTheme.accentRed, width: 1.5),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _confirmCancelListing(BuildContext context, ListingModel listing) async {
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        title: const Text('İlanı Sonlandır', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        content: const Text(
+          'Bu ilanı erken bitirmek istediğinize emin misiniz? Alınmamış görevlerin bütçesi (bekleyenler hariç) cüzdanınıza anında iade edilecektir.',
+          style: TextStyle(color: AppTheme.textMuted),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Vazgeç', style: TextStyle(color: AppTheme.textMuted)),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              Navigator.pop(ctx);
+              await _cancelListing(listing);
+            },
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
+            child: const Text('Evet, Bitir', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _cancelListing(ListingModel listing) async {
+    try {
+      final userModel = ref.read(currentUserProvider).value;
+      if (userModel == null) return;
+      
+      await ref.read(databaseServiceProvider).stopListing(listing, userModel);
+      
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('İlan kapatıldı ve kalan bütçe iade edildi!')),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Hata: $e')),
+        );
+      }
+    }
   }
 
   Future<void> _approveReview(ReviewModel review) async {

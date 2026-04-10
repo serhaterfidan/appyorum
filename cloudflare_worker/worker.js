@@ -33,7 +33,7 @@ export default {
 
     try {
       // Endpoint 1: Process Blockchain Streams (Cron Job equivalent)
-      if (request.method === "GET" && url.pathname.endsWith("/process-chain")) {
+      if (request.method === "GET" && url.pathname.includes("/process-chain")) {
         const depResult = await processPendingDeposits(env);
         const withResult = await processPendingWithdrawals(env);
         return new Response(JSON.stringify({ status: 'success', depositData: depResult, withdrawData: withResult }), { headers });
