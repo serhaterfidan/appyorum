@@ -247,21 +247,52 @@ class DatabaseService {
     });
   }
 
-  Future<void> approveReview(String reviewId, String listingId) async {
-    // RTDB doesn't have batches exactly like Firestore, but multi-path updates can serve similar purpose.
-    // For simplicity, we just run two updates sequentially or use structured mapping.
-    
+  Future<void> approveReview(ReviewModel review) async {
     final updates = <String, dynamic>{
-      '/${AppConstants.reviewsCollection}/$reviewId/status': ReviewStatus.approved.name,
-      '/${AppConstants.reviewsCollection}/$reviewId/reviewedAt': DateTime.now().millisecondsSinceEpoch,
+      '/${AppConstants.reviewsCollection}/${review.id}/status': ReviewStatus.approved.name,
+      '/${AppConstants.reviewsCollection}/${review.id}/reviewedAt': DateTime.now().millisecondsSinceEpoch,
     };
     
-    // First retrieve current count for listing
-    final listingSnap = await _db.ref().child(AppConstants.listingsCollection).child(listingId).child('completedReviews').get();
-    final currentCount = (listingSnap.value as int?) ?? 0;
-    updates['/${AppConstants.listingsCollection}/$listingId/completedReviews'] = currentCount + 1;
-    
-    await _db.ref().update(updates);
+    // 1. Update listing completed reviews count
+    final listingSnap = await _db.ref().child(AppConstants.listingsCollection).child(review.listingId).get();
+    if (listingSnap.exists) {
+      final listingData = listingSnap.value as Map<dynamic, dynamic>;
+      final currentCount = (listingData['completedReviews'] as int?) ?? 0;
+      final pricePerReview = (listingData['pricePerReview'] as num?)?.toDouble() ?? 0.0;
+      final ownerId = listingData['ownerId'] as String?;
+      
+      updates['/${AppConstants.listingsCollection}/${review.listingId}/completedReviews'] = currentCount + 1;
+
+      // 2. Reduce Owner's Escrow Balance
+      if (ownerId != null) {
+        final ownerSnap = await _db.ref().child(AppConstants.usersCollection).child(ownerId).child('escrowBalance').get();
+        final currentEscrow = (ownerSnap.value as num?)?.toDouble() ?? 0.0;
+        final commissionDeduction = pricePerReview * (1 + AppConstants.commissionRate);
+        updates['/${AppConstants.usersCollection}/$ownerId/escrowBalance'] = currentEscrow - commissionDeduction;
+      }
+
+      // 3. Increase Reviewer's Wallet Balance
+      final reviewerSnap = await _db.ref().child(AppConstants.usersCollection).child(review.reviewerId).child('walletBalance').get();
+      final currentWallet = (reviewerSnap.value as num?)?.toDouble() ?? 0.0;
+      final newBalance = currentWallet + pricePerReview;
+      updates['/${AppConstants.usersCollection}/${review.reviewerId}/walletBalance'] = newBalance;
+      
+      await _db.ref().update(updates);
+
+      // 4. Add wallet transaction history for the reviewer
+      final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
+      await txRef.set({
+        'userId': review.reviewerId,
+        'amount': pricePerReview,
+        'balanceAfter': newBalance,
+        'type': TransactionType.deposit.name,
+        'createdAt': ServerValue.timestamp,
+        'description': 'Görev Kazancı (Review Onaylandı)',
+        'relatedId': review.id,
+      });
+    } else {
+      await _db.ref().update(updates); // just update status if listing missing
+    }
   }
 
   Future<void> rejectReview(String reviewId, String reason) async {

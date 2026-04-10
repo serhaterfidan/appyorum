@@ -1001,7 +1001,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     try {
       await ref
           .read(databaseServiceProvider)
-          .approveReview(review.id, review.listingId);
+          .approveReview(review);
 
       // Update trust score
       await ref
