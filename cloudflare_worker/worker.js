@@ -49,7 +49,8 @@ export default {
         return await handleApproveReview(request, env, headers);
       }
 
-      return new Response(JSON.stringify({ error: "Endpoint Not Found. Valid endpoints: /process-deposits, /withdraw, /approve-review" }), { status: 404, headers });
+      // Fallback: If it's not an API request, serve the static Flutter Web app!
+      return env.ASSETS.fetch(request);
     } catch (error) {
       return new Response(JSON.stringify({ status: 'error', message: error.message }), {
         status: 500,
