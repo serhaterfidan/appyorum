@@ -57,6 +57,13 @@ export default {
       });
     }
   },
+
+  // CRON JOB (Zamanlanmış Görev) Tetikleyici
+  async scheduled(event, env, ctx) {
+    // Cloudflare yetkilendirmesiyle arka planda ayarlanan dakika başı bu fonksiyon çalışır.
+    await processPendingDeposits(env);
+    await processPendingWithdrawals(env);
+  }
 };
 
 // ------ GÜVENLİ KİMLİK DOĞRULAMA ------
