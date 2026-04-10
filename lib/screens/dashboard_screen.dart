@@ -5,6 +5,7 @@ import '../models/listing_model.dart';
 import '../models/review_model.dart';
 import '../providers/providers.dart';
 import 'package:go_router/go_router.dart';
+import '../widgets/user_quick_stats_bar.dart';
 
 class DashboardScreen extends ConsumerWidget {
   const DashboardScreen({super.key});
@@ -54,8 +55,7 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Summary Cards
-                      _buildSummaryRow(user.trustScore, user.completedReviews,
-                          user.walletBalance),
+                      UserQuickStatsBar(user: user),
                       const SizedBox(height: 28),
 
                       // Pending Approvals
@@ -133,74 +133,6 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
     );
-  }
-
-  Widget _buildSummaryRow(int trust, int reviews, double balance) {
-    return Row(
-      children: [
-        _buildSummaryCard('Trust', '$trust', AppTheme.accentOrange,
-            Icons.star_rounded),
-        const SizedBox(width: 10),
-        _buildSummaryCard('Reviewlar', '$reviews', AppTheme.accentTeal,
-            Icons.rate_review_rounded),
-        const SizedBox(width: 10),
-        _buildSummaryCard('Bakiye', '₺${balance.toStringAsFixed(2)}', AppTheme.accentGreen,
-            Icons.account_balance_wallet_rounded),
-      ],
-    );
-  }
-
-  Widget _buildSummaryCard(
-      String label, String value, Color color, IconData icon) {
-    return Expanded(
-      child: Container(
-        padding: const EdgeInsets.all(18),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [
-              color.withOpacity(0.12),
-              color.withOpacity(0.04),
-            ],
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-          ),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: color.withOpacity(0.12)),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: const EdgeInsets.all(8),
-              decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, color: color, size: 20),
-            ),
-            const SizedBox(height: 10),
-            Text(
-              value,
-              style: TextStyle(
-                fontSize: 24,
-                fontWeight: FontWeight.w800,
-                color: color,
-              ),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                color: AppTheme.textMuted,
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildSectionHeader(String title, int? count) {
     return Row(
       children: [
