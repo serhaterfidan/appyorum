@@ -246,7 +246,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Widget _buildTransactionCard(WalletTransaction t) {
     final isIncome = t.amount > 0;
-    final color = isIncome ? AppTheme.accentGreen : AppTheme.accentRed;
+    final isPending = t.description?.contains('Bekliyor') == true || t.description?.contains('Alındı') == true;
+    final color = isPending
+        ? AppTheme.accentOrange
+        : (isIncome ? AppTheme.accentGreen : AppTheme.accentRed);
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -285,9 +288,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        isIncome
-                            ? Icons.arrow_downward_rounded
-                            : Icons.arrow_upward_rounded,
+                        isPending
+                            ? Icons.access_time_rounded
+                            : (isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded),
                         color: color,
                         size: 20,
                       ),
