@@ -103,8 +103,8 @@ final myListingsProvider = StreamProvider<List<ListingModel>>((ref) {
 });
 
 final listingDetailProvider =
-    FutureProvider.family<ListingModel?, String>((ref, listingId) async {
-  return await ref.read(databaseServiceProvider).getListing(listingId);
+    StreamProvider.autoDispose.family<ListingModel?, String>((ref, listingId) {
+  return ref.read(databaseServiceProvider).getListingStream(listingId);
 });
 
 final allowedPlatformsProvider = Provider<List<ReviewPlatform>>((ref) {
