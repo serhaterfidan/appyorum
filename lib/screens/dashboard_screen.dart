@@ -54,8 +54,8 @@ class DashboardScreen extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       // Summary Cards
-                      _buildSummaryRow(user.createdListings, user.completedReviews,
-                          user.trustScore),
+                      _buildSummaryRow(user.trustScore, user.completedReviews,
+                          user.walletBalance),
                       const SizedBox(height: 28),
 
                       // Pending Approvals
@@ -135,17 +135,17 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Widget _buildSummaryRow(int listings, int reviews, int trust) {
+  Widget _buildSummaryRow(int trust, int reviews, double balance) {
     return Row(
       children: [
-        _buildSummaryCard('İlanlarım', '$listings', AppTheme.accentPurple,
-            Icons.post_add_rounded),
+        _buildSummaryCard('Trust', '$trust', AppTheme.accentOrange,
+            Icons.star_rounded),
         const SizedBox(width: 10),
-        _buildSummaryCard('Reviewlarım', '$reviews', AppTheme.accentTeal,
+        _buildSummaryCard('Reviewlar', '$reviews', AppTheme.accentTeal,
             Icons.rate_review_rounded),
         const SizedBox(width: 10),
-        _buildSummaryCard('Trust', '$trust', AppTheme.accentOrange,
-            Icons.verified_rounded),
+        _buildSummaryCard('Bakiye', '₺${balance.toStringAsFixed(2)}', AppTheme.accentGreen,
+            Icons.account_balance_wallet_rounded),
       ],
     );
   }
