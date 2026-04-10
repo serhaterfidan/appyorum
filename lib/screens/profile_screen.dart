@@ -231,7 +231,7 @@ class _ProfileScreenState extends ConsumerState<ProfileScreen> {
         const SizedBox(width: 10),
         _buildStatCard('İlanlar', '$listings', AppTheme.accentPurple, Icons.post_add_rounded),
         const SizedBox(width: 10),
-        _buildStatCard('Bakiye', '₺${balance.toStringAsFixed(0)}', AppTheme.accentGreen, Icons.account_balance_wallet_rounded),
+        _buildStatCard('Bakiye', '₺${balance.toStringAsFixed(2)}', AppTheme.accentGreen, Icons.account_balance_wallet_rounded),
       ],
     );
   }
