@@ -471,24 +471,35 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   Widget _buildCostSummary() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(24),
       decoration: AppTheme.premiumCardDecoration(borderRadius: 18),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildCostRow('Yorum Ücreti', '${_reviewCount}x ₺${_pricePerReview.toStringAsFixed(0)}', '₺${_subtotal.toStringAsFixed(0)}'),
-          const SizedBox(height: 10),
-          _buildCostRow('Komisyon (%15)', '', '₺${_commission.toStringAsFixed(0)}',
+          const Text(
+            'Sipariş Özeti',
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppTheme.textPrimary,
+              letterSpacing: -0.3,
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildCostRow('Yorum Ücreti', '${_reviewCount}x ₺${_pricePerReview.toStringAsFixed(2)}', '₺${_subtotal.toStringAsFixed(2)}'),
+          const SizedBox(height: 12),
+          _buildCostRow('Platform Komisyonu (%15)', '', '₺${_commission.toStringAsFixed(2)}',
               color: AppTheme.accentOrange),
           Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 16),
             child: Container(
               height: 1,
               decoration: BoxDecoration(
                 gradient: LinearGradient(
                   colors: [
-                    Colors.white.withOpacity(0),
-                    Colors.white.withOpacity(0.06),
-                    Colors.white.withOpacity(0),
+                    Colors.white.withOpacity(0.0),
+                    Colors.white.withOpacity(0.1),
+                    Colors.white.withOpacity(0.0),
                   ],
                 ),
               ),
@@ -498,20 +509,21 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'Toplam',
+                'Toplam Ödenecek',
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w700,
                   color: AppTheme.textPrimary,
                 ),
               ),
               AppTheme.gradientText(
                 gradient: AppTheme.tealGradient,
                 child: Text(
-                  '₺${_totalCost.toStringAsFixed(0)}',
+                  '₺${_totalCost.toStringAsFixed(2)}',
                   style: const TextStyle(
-                    fontSize: 22,
+                    fontSize: 26,
                     fontWeight: FontWeight.w900,
+                    letterSpacing: -1,
                     color: Colors.white,
                   ),
                 ),
