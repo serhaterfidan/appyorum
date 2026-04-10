@@ -178,7 +178,7 @@ class DatabaseService {
     }
 
     // 2. Calculate remaining budget to refund
-    final remainingReviews = (listing.targetReviews - listing.completedReviews - pendingCount).toInt();
+    final remainingReviews = (listing.requestedReviews - listing.completedReviews - pendingCount).toInt();
     if (remainingReviews > 0) {
       final pricePerReview = listing.pricePerReview;
       final commissionRate = listing.commission;
@@ -189,13 +189,13 @@ class DatabaseService {
       final newWallet = owner.walletBalance + refundAmount;
       final newEscrow = owner.escrowBalance - refundAmount;
       
-      await updateUserBalance(owner.id, newWallet);
-      await updateUserEscrow(owner.id, newEscrow);
+      await updateUserBalance(owner.uid, newWallet);
+      await updateUserEscrow(owner.uid, newEscrow);
 
       // 4. Add transaction history
       final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
       await txRef.set({
-        'userId': owner.id,
+        'userId': owner.uid,
         'amount': refundAmount,
         'balanceAfter': newWallet,
         'type': TransactionType.deposit.name,
@@ -209,7 +209,7 @@ class DatabaseService {
     final newTarget = listing.completedReviews + pendingCount;
     await _db.ref().child(AppConstants.listingsCollection).child(listing.id).update({
       'status': ListingStatus.cancelled.name,
-      'targetReviews': newTarget > 0 ? newTarget : 0,
+      'requestedReviews': newTarget > 0 ? newTarget : 0,
     });
   }
 
