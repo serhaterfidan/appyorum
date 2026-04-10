@@ -107,14 +107,52 @@ final listingDetailProvider =
   return await ref.read(databaseServiceProvider).getListing(listingId);
 });
 
+final allowedPlatformsProvider = Provider<List<ReviewPlatform>>((ref) {
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return ReviewPlatform.values;
+
+  bool hasApple = false;
+  bool hasGoogle = false;
+
+  for (final userInfo in user.providerData) {
+    if (userInfo.providerId == 'apple.com') hasApple = true;
+    if (userInfo.providerId == 'google.com') hasGoogle = true;
+  }
+
+  // Note: if user somehow linked both, they see all
+  if (hasApple && !hasGoogle) {
+    return [ReviewPlatform.appStore];
+  } else if (hasGoogle && !hasApple) {
+    return [ReviewPlatform.googlePlay, ReviewPlatform.googleMaps];
+  }
+  
+  return ReviewPlatform.values;
+});
+
 final filteredListingsProvider = StreamProvider.family<List<ListingModel>, ReviewPlatform?>((ref, platform) {
   final user = ref.watch(authStateProvider).value;
   if (user == null) return Stream.value([]);
   
-  if (platform == null) {
-    return ref.read(databaseServiceProvider).getActiveListings();
+  final allowedPlatforms = ref.watch(allowedPlatformsProvider);
+
+  if (platform != null && !allowedPlatforms.contains(platform)) {
+    return Stream.value([]);
   }
-  return ref.read(databaseServiceProvider).getListingsByPlatform(platform);
+
+  Stream<List<ListingModel>> baseStream;
+  if (platform == null) {
+    baseStream = ref.read(databaseServiceProvider).getActiveListings();
+  } else {
+    baseStream = ref.read(databaseServiceProvider).getListingsByPlatform(platform);
+  }
+
+  if (allowedPlatforms.length == ReviewPlatform.values.length) {
+    return baseStream;
+  }
+
+  return baseStream.map((listings) => 
+    listings.where((l) => allowedPlatforms.contains(l.platform)).toList()
+  );
 });
 
 // ============ REVIEWS ============

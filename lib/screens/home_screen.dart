@@ -260,6 +260,34 @@ class HomeScreen extends ConsumerWidget {
   }
 
   Widget _buildFilters(WidgetRef ref, ReviewPlatform? selected) {
+    final allowedPlatforms = ref.watch(allowedPlatformsProvider);
+
+    // İzin verilen platform listesi boşsa veya uygulamada tamamen hata çıkarsa güvenliği sağla
+    if (allowedPlatforms.isEmpty) {
+      return const SizedBox(height: 56);
+    }
+
+    // Eğer sadece bir platforma izin varsa (örn: sadece Apple), Tümü filtresine gerek yok
+    // Tek platformu zorunlu olarak seçili gösterebilir veya sadece o platformu basabiliriz.
+    // Şıklık açısından eğer 1 platform varsayılan ise, sadece o platformun filtresini gösterelim.
+    if (allowedPlatforms.length == 1) {
+      return SizedBox(
+        height: 56,
+        child: ListView(
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+          children: [
+            PlatformFilterChip(
+              label: allowedPlatforms.first.displayName,
+              icon: allowedPlatforms.first.buildIcon(size: 14),
+              isSelected: true,
+              onTap: () {}, // Zaten tek seçenek, değiştiremez
+            ),
+          ],
+        ),
+      );
+    }
+
     return SizedBox(
       height: 56,
       child: ListView(
@@ -273,7 +301,7 @@ class HomeScreen extends ConsumerWidget {
             onTap: () =>
                 ref.read(selectedPlatformFilterProvider.notifier).state = null,
           ),
-          ...ReviewPlatform.values.map((platform) {
+          ...allowedPlatforms.map((platform) {
             return PlatformFilterChip(
               label: platform.displayName,
               icon: platform.buildIcon(size: 14),

@@ -114,6 +114,18 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final allowedPlatforms = ref.watch(allowedPlatformsProvider);
+    // Seçili platform kullanıcının filtre listesinde yoksa ilk müsait olan seçilsin
+    if (allowedPlatforms.isNotEmpty && !allowedPlatforms.contains(_selectedPlatform)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) {
+          setState(() {
+            _selectedPlatform = allowedPlatforms.first;
+          });
+        }
+      });
+    }
+
     return Scaffold(
       backgroundColor: AppTheme.primaryDark,
       appBar: AppBar(
@@ -302,10 +314,14 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
   }
 
   Widget _buildPlatformSelector() {
+    final allowedPlatforms = ref.watch(allowedPlatformsProvider);
+    
+    if (allowedPlatforms.isEmpty) return const SizedBox();
+
     return Wrap(
       spacing: 8,
       runSpacing: 8,
-      children: ReviewPlatform.values.map((platform) {
+      children: allowedPlatforms.map((platform) {
         final isSelected = _selectedPlatform == platform;
         return GestureDetector(
           onTap: () => setState(() => _selectedPlatform = platform),
