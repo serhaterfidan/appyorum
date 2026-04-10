@@ -32,10 +32,11 @@ export default {
     };
 
     try {
-      // Endpoint 1: Process Deposits (Cron Job equivalent)
-      if (request.method === "GET" && url.pathname.endsWith("/process-deposits")) {
-        const result = await processPendingDeposits(env);
-        return new Response(JSON.stringify({ status: 'success', data: result }), { headers });
+      // Endpoint 1: Process Blockchain Streams (Cron Job equivalent)
+      if (request.method === "GET" && url.pathname.endsWith("/process-chain")) {
+        const depResult = await processPendingDeposits(env);
+        const withResult = await processPendingWithdrawals(env);
+        return new Response(JSON.stringify({ status: 'success', depositData: depResult, withdrawData: withResult }), { headers });
       }
 
       // Endpoint 2: Withdraw Request (Secure)
@@ -118,6 +119,8 @@ async function handleWithdraw(request, env, headers) {
     headers: { "Content-Type": "application/json" }
   });
 
+  const txId = "tx_" + Date.now(); // Pre-generate so they link together
+
   // 2. Çekim talebini kaydet
   const reqId = "req_" + Date.now();
   const reqUrl = `${env.FIREBASE_DB_URL}/withdraw_requests/${reqId}.json?auth=${env.FIREBASE_SECRET}`;
@@ -129,13 +132,13 @@ async function handleWithdraw(request, env, headers) {
       amount: amount,
       address: address,
       status: "pending",
-      createdAt: Date.now()
+      createdAt: Date.now(),
+      txId: txId // Kaydedilen işlem idsini saklıyoruz
     }),
     headers: { "Content-Type": "application/json" }
   });
 
   // 3. İşlem geçmişi (Transaction) ekle (Withdrawal için)
-  const txId = "tx_" + Date.now();
   await fetch(`${env.FIREBASE_DB_URL}/transactions/${txId}.json?auth=${env.FIREBASE_SECRET}`, {
     method: "PUT",
     body: JSON.stringify({
@@ -303,5 +306,66 @@ async function completeDeposit(env, intentId, intentData, txHash) {
         headers: { 'Content-Type': 'application/json' }
       });
     }
+  }
+}
+
+// ------ ÇEKİM İŞLEMLERİNİ (USER WALLET ÜZERİNDEN) OTOMATİK TARAMA ------
+
+async function processPendingWithdrawals(env) {
+  const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
+  const usdToTryRate = 32.5; // Constants.dart ile aynı tutulabilir veya configden alınabilir.
+
+  const requestsUrl = `${env.FIREBASE_DB_URL}/withdraw_requests.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
+  const response = await fetch(requestsUrl);
+  const requestsData = await response.json();
+
+  if (!requestsData) return "Bekleyen çekim emri yok.";
+
+  let matchedCount = 0;
+  for (const [reqId, request] of Object.entries(requestsData)) {
+    if (!request.address || !request.amount) continue;
+
+    // Hedef (kullanıcı) cüzdanına gelen işlemleri tara
+    const bscScanUrl = `https://api.bscscan.com/api?module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${request.address}&page=1&offset=5&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
+    const txResponse = await fetch(bscScanUrl);
+    const txData = await txResponse.json();
+
+    if (txData.status !== "1" || !txData.result) continue;
+
+    for (const tx of txData.result) {
+      if (tx.to.toLowerCase() === request.address.toLowerCase()) {
+        const receivedUsdtParsed = parseFloat(tx.value) / 1e18;
+        const expectedUsdt = request.amount / usdToTryRate;
+        
+        // Borsaların kesintisi olabileceği için 2 USDT esneklik payı bırakıyoruz
+        if (Math.abs(receivedUsdtParsed - expectedUsdt) < 2.0) {
+           await completeWithdrawal(env, reqId, request, tx.hash);
+           matchedCount++;
+           break;
+        }
+      }
+    }
+    
+    // BscScan Rate Limit'e takılmamak için hafif bekleme
+    await new Promise(r => setTimeout(r, 250));
+  }
+  return `Çekim Tarama Bitti. Onaylanan: ${matchedCount}`;
+}
+
+async function completeWithdrawal(env, reqId, requestData, txHash) {
+  const updateReqUrl = `${env.FIREBASE_DB_URL}/withdraw_requests/${reqId}.json?auth=${env.FIREBASE_SECRET}`;
+  await fetch(updateReqUrl, {
+    method: 'PATCH',
+    body: JSON.stringify({ status: 'completed', txHash: txHash, updatedAt: Date.now() }),
+    headers: { 'Content-Type': 'application/json' }
+  });
+
+  if (requestData.txId) {
+    const updateTxUrl = `${env.FIREBASE_DB_URL}/transactions/${requestData.txId}.json?auth=${env.FIREBASE_SECRET}`;
+    await fetch(updateTxUrl, {
+      method: 'PATCH',
+      body: JSON.stringify({ description: 'Çekim Tamamlandı' }),
+      headers: { 'Content-Type': 'application/json' }
+    });
   }
 }
