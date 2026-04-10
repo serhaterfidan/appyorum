@@ -180,9 +180,7 @@ class DatabaseService {
     // 2. Calculate remaining budget to refund
     final remainingReviews = (listing.requestedReviews - listing.completedReviews - pendingCount).toInt();
     if (remainingReviews > 0) {
-      final pricePerReview = listing.pricePerReview;
-      final commissionRate = listing.commission;
-      final perCost = pricePerReview * (1 + commissionRate);
+      final perCost = listing.totalCost / listing.requestedReviews;
       final refundAmount = remainingReviews * perCost;
 
       // 3. Update wallet and escrow

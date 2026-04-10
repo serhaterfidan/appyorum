@@ -266,7 +266,31 @@ async function processPendingDeposits(env) {
   const intentsResponse = await fetch(intentsUrl);
   const intentsData = await intentsResponse.json();
 
-  if (!intentsData) return "Bekleyen ödeme emri yok.";
+  if (!intentsData || intentsData.error) return "Bekleyen ödeme emri yok.";
+
+  const EXPIRATION_MS = 2 * 60 * 60 * 1000; // 2 hours
+  const now = Date.now();
+  let expiredCount = 0;
+
+  // Önce süresi dolan faturalari temizle (Firebase log şişmesini engeller)
+  for (const [intentId, intent] of Object.entries(intentsData)) {
+    if (now - intent.createdAt > EXPIRATION_MS) {
+      await fetch(`${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ status: 'cancelled', updatedAt: now }),
+      });
+      if (intent.txId) {
+        await fetch(`${env.FIREBASE_DB_URL}/transactions/${intent.txId}.json?auth=${env.FIREBASE_SECRET}`, {
+          method: 'PATCH',
+          body: JSON.stringify({ description: 'Bakiye Yükleme (İptal Edildi - Süre Aşımı)' }),
+        });
+      }
+      delete intentsData[intentId];
+      expiredCount++;
+    }
+  }
+
+  if (Object.keys(intentsData).length === 0) return `Temizlenen eski kayıt: ${expiredCount}. Taranacak yeni işlem yok.`;
 
   const bscScanUrl = `https://api.bscscan.com/api?module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${MASTER_WALLET}&page=1&offset=20&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
   const txResponse = await fetch(bscScanUrl);
