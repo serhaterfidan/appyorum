@@ -72,7 +72,7 @@ class ListingModel {
   int get remainingReviews => requestedReviews - completedReviews;
   bool get isCompleted => completedReviews >= requestedReviews;
   bool get isExpired => DateTime.now().isAfter(deadline);
-  double get progress => completedReviews / requestedReviews;
+  double get progress => requestedReviews == 0 ? 0.0 : completedReviews / requestedReviews;
 
   factory ListingModel.fromRTDB(String key, Map<dynamic, dynamic> data) {
     try {
