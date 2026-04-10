@@ -1,5 +1,5 @@
 /**
- * Ücretsiz AppYorum USDT Ödeme Geçidi (Cloudflare Worker)
+ * Ücretsiz AppYorum USDT Ödeme Geçidi & Finansal Backend (Cloudflare Worker)
  * 
  * Kurulum:
  * 1. Cloudflare hesabı açın (Tamamen Ücretsizdir).
@@ -9,100 +9,274 @@
  *    - FIREBASE_SECRET  => (Database Secret veya Service Account Key)
  *    - BSCSCAN_API_KEY  => (bscscan.com'dan alınan ücretsiz API Key)
  *    - MASTER_WALLET    => (Sizin şirket USDT BEP20 cüzdan adresiniz)
- * 
- * 4. BscScan API'si üzerinden cüzdanınızı okur, benzersiz küsürata (örneğin 10.1234 USDT) 
- *    sahip transferleri Firebase'deki "deposit_intents" tablosunda eşleştirir 
- *    ve eşleşirse "completed" yapar, ardından kullanıcının "walletBalance" değerini artırır.
  */
 
 export default {
   async fetch(request, env, ctx) {
-    // 1. Gelen GET/POST isteğine göre basit bir tetikleme yapacağız.
-    // İleride bu worker'ı Cron Triggers ile (her 1 dakikada bir otomatik) çalıştırabilirsiniz.
+    const url = new URL(request.url);
+
+    // CORS Preflight
+    if (request.method === "OPTIONS") {
+      return new Response(null, {
+        headers: {
+          "Access-Control-Allow-Origin": "*",
+          "Access-Control-Allow-Methods": "GET, POST, PATCH, OPTIONS",
+          "Access-Control-Allow-Headers": "Content-Type, Authorization"
+        }
+      });
+    }
+
+    const headers = {
+      "Access-Control-Allow-Origin": "*",
+      "Content-Type": "application/json"
+    };
 
     try {
-      const result = await processPendingDeposits(env);
-      return new Response(JSON.stringify({ status: 'success', data: result }), {
-        headers: { 'Content-Type': 'application/json' },
-      });
+      // Endpoint 1: Process Deposits (Cron Job equivalent)
+      if (request.method === "GET" && url.pathname.endsWith("/process-deposits")) {
+        const result = await processPendingDeposits(env);
+        return new Response(JSON.stringify({ status: 'success', data: result }), { headers });
+      }
+
+      // Endpoint 2: Withdraw Request (Secure)
+      if (request.method === "POST" && url.pathname.endsWith("/withdraw")) {
+        return await handleWithdraw(request, env, headers);
+      }
+
+      // Endpoint 3: Approve Review (Secure)
+      if (request.method === "POST" && url.pathname.endsWith("/approve-review")) {
+        return await handleApproveReview(request, env, headers);
+      }
+
+      return new Response(JSON.stringify({ error: "Endpoint Not Found. Valid endpoints: /process-deposits, /withdraw, /approve-review" }), { status: 404, headers });
     } catch (error) {
       return new Response(JSON.stringify({ status: 'error', message: error.message }), {
         status: 500,
-        headers: { 'Content-Type': 'application/json' },
+        headers
       });
     }
   },
 };
 
-// ------ ÇEKİRDEK İŞ MANTIĞI ------
+// ------ GÜVENLİ KİMLİK DOĞRULAMA ------
+
+async function verifyAuthToken(request, env) {
+  const authHeader = request.headers.get("Authorization");
+  if (!authHeader || !authHeader.startsWith("Bearer ")) {
+    throw new Error("Missing or invalid Authorization header");
+  }
+  
+  const idToken = authHeader.split("Bearer ")[1];
+  
+  // JWT Decode (No signature verification here, we let Firebase do it)
+  const payloadBase64 = idToken.split(".")[1];
+  const payloadStr = atob(payloadBase64.replace(/-/g, "+").replace(/_/g, "/"));
+  const payload = JSON.parse(payloadStr);
+  const uid = payload.user_id;
+
+  if (!uid) throw new Error("Invalid token payload");
+
+  // Verify the token officially by asking Firebase RTDB with user's own token
+  // If the token is forged or expired, this will return 401 Unauthorized from Google
+  const checkUrl = `${env.FIREBASE_DB_URL}/users/${uid}/uid.json?auth=${idToken}`;
+  const checkRes = await fetch(checkUrl);
+  if (!checkRes.ok) {
+    throw new Error("Token validation failed with Firebase");
+  }
+
+  return uid;
+}
+
+// ------ FİNANSAL İŞLEMLER ------
+
+async function handleWithdraw(request, env, headers) {
+  const uid = await verifyAuthToken(request, env);
+  const { amount, address } = await request.json();
+
+  if (!amount || amount <= 0 || !address) {
+    return new Response(JSON.stringify({ error: "Geçersiz parametreler" }), { status: 400, headers });
+  }
+
+  // Kullanıcının güncel bakiyesini yetkili (admin) olarak kontrol et
+  const userUrl = `${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`;
+  const userRes = await fetch(userUrl);
+  const user = await userRes.json();
+
+  if (!user || (user.walletBalance || 0) < amount) {
+    return new Response(JSON.stringify({ error: "Yetersiz bakiye" }), { status: 400, headers });
+  }
+
+  // 1. Bakiyeyi düşür
+  const newBalance = user.walletBalance - amount;
+  await fetch(userUrl, {
+    method: "PATCH",
+    body: JSON.stringify({ walletBalance: newBalance }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  // 2. Çekim talebini kaydet
+  const reqId = "req_" + Date.now();
+  const reqUrl = `${env.FIREBASE_DB_URL}/withdraw_requests/${reqId}.json?auth=${env.FIREBASE_SECRET}`;
+  await fetch(reqUrl, {
+    method: "PUT",
+    body: JSON.stringify({
+      id: reqId,
+      userId: uid,
+      amount: amount,
+      address: address,
+      status: "pending",
+      createdAt: Date.now()
+    }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  // 3. İşlem geçmişi (Transaction) ekle (Withdrawal için)
+  const txId = "tx_" + Date.now();
+  await fetch(`${env.FIREBASE_DB_URL}/transactions/${txId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      id: txId,
+      userId: uid,
+      amount: -amount,
+      balanceAfter: newBalance,
+      type: "withdrawal",
+      createdAt: Date.now(),
+      description: "Çekim Talebi Alındı",
+      relatedId: reqId
+    }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  return new Response(JSON.stringify({ success: true, newBalance }), { headers });
+}
+
+async function handleApproveReview(request, env, headers) {
+  const uid = await verifyAuthToken(request, env);
+  const { reviewId } = await request.json();
+
+  if (!reviewId) {
+    return new Response(JSON.stringify({ error: "Eksik parametre" }), { status: 400, headers });
+  }
+
+  // 1. Review'u çek
+  const reviewRes = await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`);
+  const review = await reviewRes.json();
+  if (!review || review.status !== "pending") {
+    throw new Error("Geçersiz veya daha önce onaylanmış yorum");
+  }
+
+  // 2. Listing'i çek ve sahibini doğrula
+  const listingRes = await fetch(`${env.FIREBASE_DB_URL}/listings/${review.listingId}.json?auth=${env.FIREBASE_SECRET}`);
+  const listing = await listingRes.json();
+  if (!listing || listing.ownerId !== uid) {
+    throw new Error("Bu işlemi yapmak için yetkiniz yok (owner değilsiniz)");
+  }
+  
+  const pricePerReview = listing.pricePerReview || 0;
+  const commissionRate = 0.15; // Sabit komisyon, isterseniz constants içinden taşıyabilirsiniz
+  const commissionDeduction = pricePerReview * (1 + commissionRate);
+
+  // 3. İlan Sahibinin Escrow'unu Düşür
+  const ownerRes = await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`);
+  const owner = await ownerRes.json();
+  const newEscrow = Math.max(0, (owner.escrowBalance || 0) - commissionDeduction);
+  
+  // 3.5 Tamamlanan Yorum sayısını (completedReviews) artır
+  const currentCompleted = listing.completedReviews || 0;
+  await fetch(`${env.FIREBASE_DB_URL}/listings/${review.listingId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({ completedReviews: currentCompleted + 1 }),
+    headers: { "Content-Type": "application/json" }
+  });
+  
+  await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({ escrowBalance: newEscrow }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  // 4. İnceleyenin Cüzdanına Ekle
+  const reviewerRes = await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`);
+  const reviewer = await reviewerRes.json();
+  const newWallet = (reviewer.walletBalance || 0) + pricePerReview;
+
+  await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({ walletBalance: newWallet }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  // 5. Review statüsünü güncelle
+  await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({ status: "approved" }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  // 6. İşlem geçmişi (Transaction) ekle (Reviewer için)
+  const txId = "tx_" + Date.now();
+  await fetch(`${env.FIREBASE_DB_URL}/transactions/${txId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      id: txId,
+      userId: review.reviewerId,
+      amount: pricePerReview,
+      type: "review_earnings",
+      createdAt: Date.now(),
+      listingId: review.listingId,
+      description: "Görev Onaylandı"
+    }),
+    headers: { "Content-Type": "application/json" }
+  });
+
+  return new Response(JSON.stringify({ success: true }), { headers });
+}
+
+// ------ MEVCUT (ESKİ) DEPOSIT MANTIĞI ------
 
 async function processPendingDeposits(env) {
   const MASTER_WALLET = env.MASTER_WALLET;
-  const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955'; // BSC ağındaki standart Tether (USDT) sözleşme adresi
-
-  // 1. Firebase'den "bekleyen" (pending) ödeme niyetlerini çek
+  const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
+  
   const intentsUrl = `${env.FIREBASE_DB_URL}/deposit_intents.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
   const intentsResponse = await fetch(intentsUrl);
   const intentsData = await intentsResponse.json();
 
-  if (!intentsData) {
-    return "Bekleyen ödeme emri yok.";
-  }
+  if (!intentsData) return "Bekleyen ödeme emri yok.";
 
-  // 2. BSCScan'den Ana şirketin hesabına gelen SON (örn. son 20) USDT işlemlerini çek
   const bscScanUrl = `https://api.bscscan.com/api?module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${MASTER_WALLET}&page=1&offset=20&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
   const txResponse = await fetch(bscScanUrl);
   const txData = await txResponse.json();
 
-  if (txData.status !== "1" || !txData.result) {
-    return "BscScan listesinde yeni transfer yok veya API sınırı dolu.";
-  }
+  if (txData.status !== "1" || !txData.result) return "BscScan listesinde yeni transfer yok.";
 
   const transactions = txData.result;
   let matchedCount = 0;
 
-  // 3. Eşleştirme Motoru (Fractional Matching)
   for (const [intentId, intent] of Object.entries(intentsData)) {
-    // intent.exactAmountUsdt -> 10.1234
-
-    // İşlemleri dön: Bize gelen (to === MASTER_WALLET) ve değer olarak eşleşen var mı?
     for (const tx of transactions) {
       if (tx.to.toLowerCase() === MASTER_WALLET.toLowerCase()) {
-
-        // BscScan'de USDT 18 küsüratlıdır (decimals=18).
-        // Örnek: "10123400000000000000" => 10.1234
-        const receivedUsdtValueStr = tx.value;
-        const receivedUsdtParsed = parseFloat(receivedUsdtValueStr) / 1e18;
-
-        // Eğer 10.1234 === 10.1234 ise: (Float hassasiyetini korumak için epsilon sınaması)
+        const receivedUsdtParsed = parseFloat(tx.value) / 1e18;
         if (Math.abs(receivedUsdtParsed - intent.exactAmountUsdt) < 0.00001) {
-
-          // EŞLEŞME BAŞARILI!
           await completeDeposit(env, intentId, intent, tx.hash);
           matchedCount++;
-          break; // O intent eşleşti, bir sonraki intent'e geç.
+          break;
         }
       }
     }
   }
 
-  return `Tarama Bitti. Onaylanan Fatura Sayısı: ${matchedCount}`;
+  return \`Tarama Bitti. Onaylanan Fatura Sayısı: \${matchedCount}\`;
 }
 
 async function completeDeposit(env, intentId, intentData, txHash) {
-  // A) Intent statutüsünü "completed" yap.
   const updateIntentUrl = `${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`;
   await fetch(updateIntentUrl, {
     method: 'PATCH',
-    body: JSON.stringify({
-      status: 'completed',
-      txHash: txHash,
-      updatedAt: Date.now()
-    }),
+    body: JSON.stringify({ status: 'completed', txHash: txHash, updatedAt: Date.now() }),
     headers: { 'Content-Type': 'application/json' }
   });
 
-  // B) Kullanıcının hesabındaki walletBalance değerini çek ve üstüne ekle
   const userUrl = `${env.FIREBASE_DB_URL}/users/${intentData.userId}.json?auth=${env.FIREBASE_SECRET}`;
   const userRes = await fetch(userUrl);
   const user = await userRes.json();

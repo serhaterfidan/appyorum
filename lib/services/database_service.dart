@@ -5,6 +5,10 @@ import '../models/review_model.dart';
 import '../models/user_model.dart';
 import '../core/constants.dart';
 
+import 'package:http/http.dart' as http;
+import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
+
 class DatabaseService {
   final FirebaseDatabase _db = FirebaseDatabase.instance;
 
@@ -24,33 +28,31 @@ class DatabaseService {
 
   Future<void> createWithdrawRequest(
       String userId, double amountTry, String bep20Address) async {
-    final intentRef = _db.ref().child(AppConstants.withdrawRequestsCollection).push();
-    await intentRef.set({
-      'userId': userId,
-      'amountTry': amountTry,
-      'bep20Address': bep20Address,
-      'status': 'pending',
-      'createdAt': ServerValue.timestamp,
-    });
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception("Oturum bulunamadı");
     
-    // Decrease user wallet balance directly so they can't withdraw twice
-    final userRef = _db.ref().child(AppConstants.usersCollection).child(userId);
-    final userSnap = await userRef.child('walletBalance').get();
-    final currentBalance = (userSnap.value as num?)?.toDouble() ?? 0.0;
-    final newBalance = currentBalance - amountTry;
-    await userRef.update({'walletBalance': newBalance});
+    final idToken = await user.getIdToken();
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConstants.workerBaseUrl}/api/withdraw'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        body: jsonEncode({
+          'amount': amountTry,
+          'address': bep20Address,
+        }),
+      );
 
-    // Add a WalletTransaction for history
-    final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
-    await txRef.set({
-      'userId': userId,
-      'amount': -amountTry,
-      'balanceAfter': newBalance,
-      'type': TransactionType.withdrawal.name,
-      'createdAt': ServerValue.timestamp,
-      'description': 'Çekim Talebi Alındı',
-      'relatedId': intentRef.key,
-    });
+      final respData = jsonDecode(response.body);
+      if (response.statusCode != 200 || respData['success'] != true) {
+        throw Exception(respData['error'] ?? 'Bilinmeyen sunucu hatası');
+      }
+    } catch (e) {
+      debugPrint('Cloudflare Error: $e');
+      throw Exception('Çekim talebi oluşturulamadı: $e');
+    }
   }
 
   // ============ LISTINGS ============
@@ -248,50 +250,28 @@ class DatabaseService {
   }
 
   Future<void> approveReview(ReviewModel review) async {
-    final updates = <String, dynamic>{
-      '/${AppConstants.reviewsCollection}/${review.id}/status': ReviewStatus.approved.name,
-      '/${AppConstants.reviewsCollection}/${review.id}/reviewedAt': DateTime.now().millisecondsSinceEpoch,
-    };
-    
-    // 1. Update listing completed reviews count
-    final listingSnap = await _db.ref().child(AppConstants.listingsCollection).child(review.listingId).get();
-    if (listingSnap.exists) {
-      final listingData = listingSnap.value as Map<dynamic, dynamic>;
-      final currentCount = (listingData['completedReviews'] as int?) ?? 0;
-      final pricePerReview = (listingData['pricePerReview'] as num?)?.toDouble() ?? 0.0;
-      final ownerId = listingData['ownerId'] as String?;
-      
-      updates['/${AppConstants.listingsCollection}/${review.listingId}/completedReviews'] = currentCount + 1;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception("Oturum bulunamadı");
 
-      // 2. Reduce Owner's Escrow Balance
-      if (ownerId != null) {
-        final ownerSnap = await _db.ref().child(AppConstants.usersCollection).child(ownerId).child('escrowBalance').get();
-        final currentEscrow = (ownerSnap.value as num?)?.toDouble() ?? 0.0;
-        final commissionDeduction = pricePerReview * (1 + AppConstants.commissionRate);
-        updates['/${AppConstants.usersCollection}/$ownerId/escrowBalance'] = currentEscrow - commissionDeduction;
+    final idToken = await user.getIdToken();
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConstants.workerBaseUrl}/api/approve-review'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        body: jsonEncode({
+          'reviewId': review.id,
+        }),
+      );
+
+      final respData = jsonDecode(response.body);
+      if (response.statusCode != 200 || respData['success'] != true) {
+        throw Exception(respData['error'] ?? 'Bilinmeyen sunucu hatası');
       }
-
-      // 3. Increase Reviewer's Wallet Balance
-      final reviewerSnap = await _db.ref().child(AppConstants.usersCollection).child(review.reviewerId).child('walletBalance').get();
-      final currentWallet = (reviewerSnap.value as num?)?.toDouble() ?? 0.0;
-      final newBalance = currentWallet + pricePerReview;
-      updates['/${AppConstants.usersCollection}/${review.reviewerId}/walletBalance'] = newBalance;
-      
-      await _db.ref().update(updates);
-
-      // 4. Add wallet transaction history for the reviewer
-      final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
-      await txRef.set({
-        'userId': review.reviewerId,
-        'amount': pricePerReview,
-        'balanceAfter': newBalance,
-        'type': TransactionType.deposit.name,
-        'createdAt': ServerValue.timestamp,
-        'description': 'Görev Kazancı (Review Onaylandı)',
-        'relatedId': review.id,
-      });
-    } else {
-      await _db.ref().update(updates); // just update status if listing missing
+    } catch (e) {
+      throw Exception('Görev onaylanamadı: $e');
     }
   }
 

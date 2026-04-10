@@ -1,0 +1,45 @@
+{
+  "rules": {
+    "users": {
+        "$uid": {
+          ".read": "auth != null",
+          // Only allow writing specific non-financial fields like 'displayName' and 'bio' from client.
+          // Block writes to 'walletBalance', 'escrowBalance' unless the new data doesn't modify these fields,
+          // OR this logic is handled by a secure server environment using FIREBASE_SECRET / Service Account
+          ".write": "auth != null && auth.uid == $uid && (!newData.hasChildren(['walletBalance', 'escrowBalance']) || (newData.child('walletBalance').val() == data.child('walletBalance').val() && newData.child('escrowBalance').val() == data.child('escrowBalance').val()))"
+        }
+    },
+    // Prevent clients from directly writing to financial nodes
+    "withdraw_requests": {
+      ".read": "auth != null",
+      // Only Server (Cloudflare Worker) can write here.
+      ".write": false 
+    },
+    "deposit_intents": {
+      "$intentId": {
+        ".read": "auth != null",
+        // Users can create them, but cannot update 'status' unless it's the server
+        ".write": "auth != null && auth.uid == newData.child('userId').val() && !newData.hasChild('status')"
+      }
+    },
+    "transactions": {
+      ".read": "auth != null",
+      // Clients cannot alter transactions history! Only Server can write.
+      ".write": false
+    },
+    "listings": {
+      ".read": "auth != null",
+      "$listingId": {
+        // Owner can modify other fields, but completedReviews is locked.
+        ".write": "auth != null && (auth.uid == $listingId || data.child('ownerId').val() == auth.uid) && (newData.child('completedReviews').val() == data.child('completedReviews').val())"
+      }
+    },
+    "reviews": {
+      "$reviewId": {
+        ".read": "auth != null",
+        ".write": "auth != null" 
+        // Can be tightened further based on status transitions
+      }
+    }
+  }
+}

@@ -54,4 +54,7 @@ class AppConstants {
   // Storage Paths
   static const String avatarsPath = 'avatars';
   static const String screenshotsPath = 'screenshots';
+
+  // Cloudflare Worker URL
+  static const String workerBaseUrl = 'https://appyorum.yourworker.workers.dev'; // TODO: Update this to production URL
 }
