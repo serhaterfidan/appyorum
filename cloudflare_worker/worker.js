@@ -275,9 +275,9 @@ async function processPendingDeposits(env) {
   // Önce süresi dolan faturalari temizle (Firebase log şişmesini engeller)
   for (const [intentId, intent] of Object.entries(intentsData)) {
     if (now - intent.createdAt > EXPIRATION_MS) {
+      // Intent'i silerek veritabanında yer aç (satırı iptal et)
       await fetch(`${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`, {
-        method: 'PATCH',
-        body: JSON.stringify({ status: 'cancelled', updatedAt: now }),
+        method: 'DELETE',
       });
       if (intent.txId) {
         await fetch(`${env.FIREBASE_DB_URL}/transactions/${intent.txId}.json?auth=${env.FIREBASE_SECRET}`, {
@@ -318,11 +318,10 @@ async function processPendingDeposits(env) {
 }
 
 async function completeDeposit(env, intentId, intentData, txHash) {
-  const updateIntentUrl = `${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`;
-  await fetch(updateIntentUrl, {
-    method: 'PATCH',
-    body: JSON.stringify({ status: 'completed', txHash: txHash, updatedAt: Date.now() }),
-    headers: { 'Content-Type': 'application/json' }
+  const deleteIntentUrl = `${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`;
+  // Veriyi kalıcı olarak sil (Kayıt sadece 'transactions' ta saklanacak)
+  await fetch(deleteIntentUrl, {
+    method: 'DELETE'
   });
 
   const userUrl = `${env.FIREBASE_DB_URL}/users/${intentData.userId}.json?auth=${env.FIREBASE_SECRET}`;
@@ -342,7 +341,8 @@ async function completeDeposit(env, intentId, intentData, txHash) {
         method: 'PATCH',
         body: JSON.stringify({ 
           description: 'Bakiye Yükleme (Tamamlandı)',
-          balanceAfter: newBalance
+          balanceAfter: newBalance,
+          txHash: txHash // blockchain kanıtını kalıcı işleme kaydet
         }),
         headers: { 'Content-Type': 'application/json' }
       });
