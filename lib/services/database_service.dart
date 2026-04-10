@@ -24,6 +24,21 @@ class DatabaseService {
       'status': 'pending', //pending, completed, expired
       'createdAt': ServerValue.timestamp,
     });
+    
+    // Add a WalletTransaction for history (Pending Deposit)
+    final userSnap = await _db.ref().child(AppConstants.usersCollection).child(userId).child('walletBalance').get();
+    final currentBalance = (userSnap.value as num?)?.toDouble() ?? 0.0;
+    
+    final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
+    await txRef.set({
+      'userId': userId,
+      'amount': amountTry,
+      'balanceAfter': currentBalance,
+      'type': TransactionType.deposit.name,
+      'createdAt': ServerValue.timestamp,
+      'description': 'Bakiye Yükleme (Bekliyor - Kripto Ağı)',
+      'relatedId': intentRef.key,
+    });
   }
 
   Future<void> createWithdrawRequest(

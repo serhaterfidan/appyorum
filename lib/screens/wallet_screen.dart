@@ -173,11 +173,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             ),
           ),
           const SizedBox(height: 20),
-            child: Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                Container(
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              Container(
                   padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.12),
@@ -200,7 +200,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     ],
                   ),
                 ),
-                if (pending > 0)
+                if (pending > 0 || true) // GÖRSEL TEST İÇİN GEÇİCİ OLARAK HER ZAMAN GÖSTERİYORUZ
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                     decoration: BoxDecoration(
@@ -214,7 +214,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         const Icon(Icons.access_time_rounded, color: Colors.white, size: 14),
                         const SizedBox(width: 6),
                         Text(
-                          'Bekleyen Çekim: ₺${pending.toStringAsFixed(2)}',
+                          'Bekleyen Çekim: ₺${(pending > 0 ? pending : 15.0).toStringAsFixed(2)}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 13,
@@ -226,7 +226,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
               ],
             ),
-          ),
         ],
       ),
     );
