@@ -1,12 +1,13 @@
-import 'dart:io';
+import 'dart:convert';
 import 'package:flutter/foundation.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
-import '../core/constants.dart';
+import 'package:http/http.dart' as http;
 
 class StorageService {
-  final FirebaseStorage _storage = FirebaseStorage.instance;
   final ImagePicker _picker = ImagePicker();
+
+  static const String _imgbbApiUrl = 'https://api.imgbb.com/1/upload';
+  static const String _imgbbApiKey = 'af1b9729c8a85d5ea9ce8c3b6fb4e7d8';
 
   // Pick image from gallery
   Future<XFile?> pickImage() async {
@@ -28,68 +29,47 @@ class StorageService {
     );
   }
 
-  // Upload avatar
-  Future<String> uploadAvatar(String userId, XFile file) async {
-    final ref = _storage
-        .ref()
-        .child(AppConstants.avatarsPath)
-        .child('$userId.jpg');
-    
-    if (kIsWeb) {
-      await ref.putData(
-        await file.readAsBytes(),
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-    } else {
-      await ref.putFile(
-        File(file.path),
-        SettableMetadata(contentType: 'image/jpeg'),
-      );
-    }
-
-    return await ref.getDownloadURL();
-  }
-
-  // Upload screenshot
+  // Upload screenshot to ImgBB
   Future<String> uploadScreenshot(String reviewId, XFile file) async {
     try {
-      final fileName = '${reviewId}_${DateTime.now().millisecondsSinceEpoch}.jpg';
-      final ref = _storage
-          .ref()
-          .child(AppConstants.screenshotsPath)
-          .child(fileName);
-      
-      debugPrint('Uploading screenshot for review: $reviewId');
-      
-      if (kIsWeb) {
-        final bytes = await file.readAsBytes();
-        debugPrint('Screenshot bytes length: ${bytes.length}');
-        await ref.putData(
-          bytes,
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-      } else {
-        await ref.putFile(
-          File(file.path),
-          SettableMetadata(contentType: 'image/jpeg'),
-        );
-      }
+      final bytes = await file.readAsBytes();
+      debugPrint('Uploading screenshot for review: $reviewId (${bytes.length} bytes)');
 
-      final downloadUrl = await ref.getDownloadURL();
-      debugPrint('Screenshot uploaded successfully: $downloadUrl');
-      return downloadUrl;
+      final base64Image = base64Encode(bytes);
+
+      final uri = Uri.parse('$_imgbbApiUrl?key=$_imgbbApiKey');
+
+      final response = await http.post(
+        uri,
+        body: {
+          'image': base64Image,
+          'name': '${reviewId}_${DateTime.now().millisecondsSinceEpoch}',
+        },
+      );
+
+      if (response.statusCode == 200) {
+        final data = jsonDecode(response.body);
+        if (data['success'] == true) {
+          final url = data['data']['url'] as String;
+          debugPrint('Screenshot uploaded to ImgBB: $url');
+          return url;
+        } else {
+          throw Exception('ImgBB API returned success: false');
+        }
+      } else {
+        debugPrint('ImgBB API Error ${response.statusCode}: ${response.body}');
+        throw Exception('Resim yükleme başarısız: ${response.statusCode}');
+      }
     } catch (e) {
       debugPrint('Screenshot upload error: $e');
       rethrow;
     }
   }
 
-  // Delete file
+  // Delete file - ImgBB free tier doesn't support deletion via API
+  // Images are hosted permanently
   Future<void> deleteFile(String url) async {
-    try {
-      await _storage.refFromURL(url).delete();
-    } catch (_) {
-      // File might not exist
-    }
+    // ImgBB free API does not support deletion
+    debugPrint('ImgBB delete not supported, skipping: $url');
   }
 }
