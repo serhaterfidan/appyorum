@@ -5,6 +5,7 @@ import '../models/listing_model.dart';
 import '../models/review_model.dart';
 import '../providers/providers.dart';
 import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import '../widgets/user_quick_stats_bar.dart';
 
 class DashboardScreen extends ConsumerWidget {
@@ -37,6 +38,19 @@ class DashboardScreen extends ConsumerWidget {
                 ),
               ),
             ),
+            actions: [
+              Container(
+                margin: const EdgeInsets.only(right: 12),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentRed.withOpacity(0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: IconButton(
+                  icon: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 20),
+                  onPressed: () => _signOut(context, ref),
+                ),
+              ),
+            ],
           ),
           SliverToBoxAdapter(
             child: userAsync.when(
@@ -54,6 +68,76 @@ class DashboardScreen extends ConsumerWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      Center(
+                        child: Column(
+                          children: [
+                            // Avatar with gradient glow
+                            Container(
+                              width: 110,
+                              height: 110,
+                              decoration: BoxDecoration(
+                                shape: BoxShape.circle,
+                                gradient: AppTheme.primaryGradient,
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: AppTheme.accentPurple.withOpacity(0.25),
+                                    blurRadius: 32,
+                                    offset: const Offset(0, 8),
+                                  ),
+                                  BoxShadow(
+                                    color: AppTheme.accentTeal.withOpacity(0.15),
+                                    blurRadius: 32,
+                                    offset: const Offset(0, -4),
+                                  ),
+                                ],
+                              ),
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: CircleAvatar(
+                                  radius: 52,
+                                  backgroundColor: AppTheme.primaryDark,
+                                  backgroundImage: user.photoUrl != null
+                                      ? CachedNetworkImageProvider(user.photoUrl!)
+                                      : null,
+                                  child: user.photoUrl == null
+                                      ? Text(
+                                          user.displayName.isNotEmpty
+                                              ? user.displayName[0].toUpperCase()
+                                              : '?',
+                                          style: const TextStyle(
+                                            fontSize: 40,
+                                            fontWeight: FontWeight.w800,
+                                            color: AppTheme.textPrimary,
+                                          ),
+                                        )
+                                      : null,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 20),
+
+                            // Name & Email
+                            Text(
+                              user.displayName,
+                              style: const TextStyle(
+                                fontSize: 24,
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.textPrimary,
+                                letterSpacing: -0.5,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            Text(
+                              user.email,
+                              style: const TextStyle(
+                                fontSize: 14,
+                                color: AppTheme.textMuted,
+                              ),
+                            ),
+                            const SizedBox(height: 28),
+                          ],
+                        ),
+                      ),
                       // Summary Cards
                       UserQuickStatsBar(user: user),
                       const SizedBox(height: 28),
@@ -133,6 +217,8 @@ class DashboardScreen extends ConsumerWidget {
         ],
       ),
     );
+  }
+
   Widget _buildSectionHeader(String title, int? count) {
     return Row(
       children: [
@@ -245,6 +331,91 @@ class DashboardScreen extends ConsumerWidget {
         trailing: const Icon(Icons.arrow_forward_rounded,
             color: AppTheme.textMuted, size: 18),
         onTap: () => context.push('/listing/${review.listingId}'),
+      ),
+    );
+  }
+
+  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+    showDialog(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        child: Container(
+          padding: const EdgeInsets.all(24),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceDark,
+            borderRadius: BorderRadius.circular(24),
+            border: Border.all(color: Colors.white.withOpacity(0.04)),
+            boxShadow: [
+              BoxShadow(
+                color: AppTheme.accentRed.withOpacity(0.2),
+                blurRadius: 32,
+                offset: const Offset(0, 12),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Container(
+                padding: const EdgeInsets.all(16),
+                decoration: BoxDecoration(
+                  color: AppTheme.accentRed.withOpacity(0.15),
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 32),
+              ),
+              const SizedBox(height: 16),
+              const Text(
+                'Çıkış Yapılıyor',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w800,
+                  color: AppTheme.textPrimary,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text(
+                'Hesabınızdan çıkış yapmak istediğinize emin misiniz?',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: AppTheme.textMuted, fontSize: 14),
+              ),
+              const SizedBox(height: 32),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      style: OutlinedButton.styleFrom(
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: const Text('İptal'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: ElevatedButton(
+                      onPressed: () async {
+                        await ref.read(authServiceProvider).signOut();
+                        if (ctx.mounted) Navigator.pop(ctx);
+                        if (context.mounted) context.go('/auth');
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: AppTheme.accentRed,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        elevation: 0,
+                      ),
+                      child: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold)),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

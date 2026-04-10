@@ -12,7 +12,6 @@ class MainShell extends StatelessWidget {
     if (location == '/') return 0;
     if (location == '/dashboard') return 1;
     if (location == '/wallet') return 2;
-    if (location == '/profile') return 3;
     return 0;
   }
 
@@ -78,12 +77,6 @@ class MainShell extends StatelessWidget {
                         isSelected: index == 2,
                         onTap: () => context.go('/wallet'),
                       ),
-                      _DesktopNavItem(
-                        icon: Icons.person_rounded,
-                        label: 'Profil',
-                        isSelected: index == 3,
-                        onTap: () => context.go('/profile'),
-                      ),
                     ],
                   ),
                 ),
@@ -147,12 +140,6 @@ class MainShell extends StatelessWidget {
                           label: 'Cüzdan',
                           isSelected: index == 2,
                           onTap: () => context.go('/wallet'),
-                        ),
-                        _NavItem(
-                          icon: Icons.person_rounded,
-                          label: 'Profil',
-                          isSelected: index == 3,
-                          onTap: () => context.go('/profile'),
                         ),
                       ],
                     ),

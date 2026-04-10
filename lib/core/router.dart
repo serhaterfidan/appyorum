@@ -10,8 +10,6 @@ import '../screens/create_listing_screen.dart';
 import '../screens/listing_detail_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/wallet_screen.dart';
-import '../screens/profile_screen.dart';
-
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();
@@ -77,12 +75,6 @@ final router = GoRouter(
           path: '/wallet',
           pageBuilder: (context, state) => const NoTransitionPage(
             child: WalletScreen(),
-          ),
-        ),
-        GoRoute(
-          path: '/profile',
-          pageBuilder: (context, state) => const NoTransitionPage(
-            child: ProfileScreen(),
           ),
         ),
       ],
