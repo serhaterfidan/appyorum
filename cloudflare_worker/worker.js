@@ -61,9 +61,18 @@ export default {
 
   // CRON JOB (Zamanlanmış Görev) Tetikleyici
   async scheduled(event, env, ctx) {
-    // Cloudflare yetkilendirmesiyle arka planda ayarlanan dakika başı bu fonksiyon çalışır.
-    await processPendingDeposits(env);
-    await processPendingWithdrawals(env);
+    ctx.waitUntil((async () => {
+      try {
+        if (!env.FIREBASE_DB_URL || !env.FIREBASE_SECRET || !env.MASTER_WALLET || !env.BSCSCAN_API_KEY) {
+           console.error("KRITIK HATA: Ortam degiskenleri (Variables) eksik!");
+           return;
+        }
+        await processPendingDeposits(env);
+        await processPendingWithdrawals(env);
+      } catch (err) {
+        console.error("Cron Hatasi:", err.message);
+      }
+    })());
   }
 };
 
