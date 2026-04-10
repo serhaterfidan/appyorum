@@ -8,6 +8,7 @@ class UserModel {
   final String? bio;
   final double walletBalance;
   final double escrowBalance;
+  final double pendingWithdrawals;
   final int trustScore;
   final int completedReviews;
   final int createdListings;
@@ -23,6 +24,7 @@ class UserModel {
     this.bio,
     this.walletBalance = 0.0,
     this.escrowBalance = 0.0,
+    this.pendingWithdrawals = 0.0,
     this.trustScore = 0,
     this.completedReviews = 0,
     this.createdListings = 0,
@@ -58,6 +60,7 @@ class UserModel {
       bio: data['bio'],
       walletBalance: (data['walletBalance'] ?? 0).toDouble(),
       escrowBalance: (data['escrowBalance'] ?? 0).toDouble(),
+      pendingWithdrawals: (data['pendingWithdrawals'] ?? 0).toDouble(),
       trustScore: data['trustScore'] ?? 0,
       completedReviews: data['completedReviews'] ?? 0,
       createdListings: data['createdListings'] ?? 0,
@@ -79,6 +82,7 @@ class UserModel {
       'bio': bio,
       'walletBalance': walletBalance,
       'escrowBalance': escrowBalance,
+      'pendingWithdrawals': pendingWithdrawals,
       'trustScore': trustScore,
       'completedReviews': completedReviews,
       'createdListings': createdListings,
@@ -94,6 +98,7 @@ class UserModel {
     String? bio,
     double? walletBalance,
     double? escrowBalance,
+    double? pendingWithdrawals,
     int? trustScore,
     int? completedReviews,
     int? createdListings,
@@ -108,6 +113,7 @@ class UserModel {
       bio: bio ?? this.bio,
       walletBalance: walletBalance ?? this.walletBalance,
       escrowBalance: escrowBalance ?? this.escrowBalance,
+      pendingWithdrawals: pendingWithdrawals ?? this.pendingWithdrawals,
       trustScore: trustScore ?? this.trustScore,
       completedReviews: completedReviews ?? this.completedReviews,
       createdListings: createdListings ?? this.createdListings,

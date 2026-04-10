@@ -106,11 +106,15 @@ async function handleWithdraw(request, env, headers) {
     return new Response(JSON.stringify({ error: "Yetersiz bakiye" }), { status: 400, headers });
   }
 
-  // 1. Bakiyeyi düşür
+  // 1. Bakiyeyi düşür ve bekleyen çekimleri artır
   const newBalance = user.walletBalance - amount;
+  const newPending = (user.pendingWithdrawals || 0) + amount;
   await fetch(userUrl, {
     method: "PATCH",
-    body: JSON.stringify({ walletBalance: newBalance }),
+    body: JSON.stringify({ 
+        walletBalance: newBalance,
+        pendingWithdrawals: newPending
+    }),
     headers: { "Content-Type": "application/json" }
   });
 
