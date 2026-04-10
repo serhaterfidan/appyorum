@@ -132,9 +132,28 @@ class DatabaseService {
     return null;
   }
 
-  Stream<ListingModel?> getListingStream(String listingId) {
+  Stream<ListingModel?> getListingStream(String listingId) async* {
     debugPrint('getListingStream called for listingId: $listingId');
-    return _db.ref().child(AppConstants.listingsCollection).child(listingId).onValue.map((event) {
+    
+    // Web üzerinde aktif bir 'listings' query'si varken doğrudan child'a onValue atıldığında
+    // ilk event'in takılma (gelmeme) sorununu aşmak için önce get() ile ilk veriyi yolluyoruz.
+    try {
+      final snap = await _db.ref().child(AppConstants.listingsCollection).child(listingId).get();
+      if (snap.exists && snap.value != null) {
+        final data = snap.value;
+        if (data is Map) {
+          yield ListingModel.fromRTDB(snap.key!, data as Map<dynamic, dynamic>);
+        }
+      } else {
+        yield null; // Eğer ilan yoksa null döndür
+      }
+    } catch (e) {
+      debugPrint('getListingStream initial get error $e');
+      // Hata olsa bile onValue'ya geçmeye çalış
+    }
+
+    // Gerçek zamanlı güncellemeler için onValue dinlemesini ekle
+    yield* _db.ref().child(AppConstants.listingsCollection).child(listingId).onValue.map((event) {
       debugPrint('getListingStream event received. exists: ${event.snapshot.exists}');
       try {
         if (event.snapshot.exists && event.snapshot.value != null) {
@@ -148,7 +167,6 @@ class DatabaseService {
         return null;
       } catch (e, stack) {
         debugPrint('getListingStream mapping error: $e\n$stack');
-        // Hata durumunda loadingte takılmasın, hata ekranı göstersin
         throw Exception('İlan verisi işlenemedi: $e');
       }
     });
