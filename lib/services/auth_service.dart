@@ -31,6 +31,7 @@ class AuthService {
       displayName: displayName,
       createdAt: DateTime.now(),
       lastLoginAt: DateTime.now(),
+      lastSignInProvider: 'password',
     );
 
     await _db
@@ -61,6 +62,7 @@ class AuthService {
     if (snapshot.exists) {
       await snapshot.ref.update({
         'lastLoginAt': DateTime.now().millisecondsSinceEpoch,
+        'lastSignInProvider': 'password',
       });
       return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
     }
@@ -73,6 +75,7 @@ class AuthService {
       photoUrl: credential.user!.photoURL,
       createdAt: DateTime.now(),
       lastLoginAt: DateTime.now(),
+      lastSignInProvider: 'password',
     );
 
     await _db
@@ -114,6 +117,7 @@ class AuthService {
       await snapshot.ref.update({
         'lastLoginAt': DateTime.now().millisecondsSinceEpoch,
         'photoUrl': userCredential.user!.photoURL,
+        'lastSignInProvider': 'google.com',
       });
       return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
     }
@@ -125,6 +129,7 @@ class AuthService {
       photoUrl: userCredential.user!.photoURL,
       createdAt: DateTime.now(),
       lastLoginAt: DateTime.now(),
+      lastSignInProvider: 'google.com',
     );
 
     await _db
@@ -164,7 +169,7 @@ class AuthService {
       userCredential = await _auth.signInWithProvider(appleProvider);
     }
 
-    return await _createOrUpdateUser(userCredential);
+    return await _createOrUpdateUser(userCredential, providerId: 'apple.com');
   }
 
   // Redirect sonrası çağrılır (splash_screen'den)
@@ -177,7 +182,9 @@ class AuthService {
       
       if (result.user != null) {
         debugPrint('Redirect result found user: ${result.user!.uid}');
-        return await _createOrUpdateUser(result);
+        // As Apple is our only redirect provider for now, we can safely set apple.com. 
+        // If we add Google in the future for web, we can check result.credential or similar.
+        return await _createOrUpdateUser(result, providerId: 'apple.com');
       }
       
       debugPrint('No redirect result found');
@@ -188,7 +195,7 @@ class AuthService {
     }
   }
 
-  Future<UserModel> _createOrUpdateUser(UserCredential userCredential) async {
+  Future<UserModel> _createOrUpdateUser(UserCredential userCredential, {String providerId = 'apple.com'}) async {
     final snapshot = await _db
         .ref()
         .child(AppConstants.usersCollection)
@@ -198,6 +205,7 @@ class AuthService {
     if (snapshot.exists) {
       await snapshot.ref.update({
         'lastLoginAt': DateTime.now().millisecondsSinceEpoch,
+        'lastSignInProvider': providerId,
       });
       return UserModel.fromRTDB(snapshot.key!, snapshot.value as Map<dynamic, dynamic>);
     }
@@ -209,6 +217,7 @@ class AuthService {
       photoUrl: userCredential.user!.photoURL,
       createdAt: DateTime.now(),
       lastLoginAt: DateTime.now(),
+      lastSignInProvider: providerId,
     );
 
     await _db
@@ -236,6 +245,7 @@ class AuthService {
         photoUrl: firebaseUser.photoURL,
         createdAt: DateTime.now(),
         lastLoginAt: DateTime.now(),
+        lastSignInProvider: 'apple.com', // Assuming redirect comes from Apple in this context
       );
       await _db
           .ref()

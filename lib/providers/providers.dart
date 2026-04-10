@@ -108,24 +108,17 @@ final listingDetailProvider =
 });
 
 final allowedPlatformsProvider = Provider<List<ReviewPlatform>>((ref) {
-  final user = ref.watch(authStateProvider).value;
-  if (user == null) return ReviewPlatform.values;
+  // authStateProvider yerine currentUserProvider'ı dinleyerek User modeline (ve lastSignInProvider'a) ulaşıyoruz.
+  final userModel = ref.watch(currentUserProvider).value;
+  if (userModel == null) return ReviewPlatform.values;
 
-  bool hasApple = false;
-  bool hasGoogle = false;
-
-  for (final userInfo in user.providerData) {
-    if (userInfo.providerId == 'apple.com') hasApple = true;
-    if (userInfo.providerId == 'google.com') hasGoogle = true;
-  }
-
-  // Note: if user somehow linked both, they see all
-  if (hasApple && !hasGoogle) {
+  if (userModel.lastSignInProvider == 'apple.com') {
     return [ReviewPlatform.appStore];
-  } else if (hasGoogle && !hasApple) {
+  } else if (userModel.lastSignInProvider == 'google.com') {
     return [ReviewPlatform.googlePlay, ReviewPlatform.googleMaps];
   }
   
+  // E-posta ile giriş veya hata durumu: hepsini göster
   return ReviewPlatform.values;
 });
 

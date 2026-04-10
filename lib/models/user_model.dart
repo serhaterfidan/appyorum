@@ -13,6 +13,7 @@ class UserModel {
   final int createdListings;
   final DateTime createdAt;
   final DateTime lastLoginAt;
+  final String? lastSignInProvider;
 
   UserModel({
     required this.uid,
@@ -27,6 +28,7 @@ class UserModel {
     this.createdListings = 0,
     required this.createdAt,
     required this.lastLoginAt,
+    this.lastSignInProvider,
   });
 
   String get trustLevel {
@@ -65,6 +67,7 @@ class UserModel {
       lastLoginAt: data['lastLoginAt'] != null
           ? DateTime.fromMillisecondsSinceEpoch(data['lastLoginAt'] as int)
           : DateTime.now(),
+      lastSignInProvider: data['lastSignInProvider'],
     );
   }
 
@@ -81,6 +84,7 @@ class UserModel {
       'createdListings': createdListings,
       'createdAt': createdAt.millisecondsSinceEpoch,
       'lastLoginAt': lastLoginAt.millisecondsSinceEpoch,
+      'lastSignInProvider': lastSignInProvider,
     };
   }
 
@@ -94,6 +98,7 @@ class UserModel {
     int? completedReviews,
     int? createdListings,
     DateTime? lastLoginAt,
+    String? lastSignInProvider,
   }) {
     return UserModel(
       uid: uid,
@@ -108,6 +113,7 @@ class UserModel {
       createdListings: createdListings ?? this.createdListings,
       createdAt: createdAt,
       lastLoginAt: lastLoginAt ?? this.lastLoginAt,
+      lastSignInProvider: lastSignInProvider ?? this.lastSignInProvider,
     );
   }
 }
