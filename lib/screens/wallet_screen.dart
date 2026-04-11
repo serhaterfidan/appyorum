@@ -154,66 +154,119 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Widget _buildBalanceCard(double balance, double escrow, double pending) {
     return Container(
-      padding: const EdgeInsets.all(28),
+      width: double.infinity,
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [
-            Color(0xFF8B5CF6),
-            Color(0xFF3B82F6),
-            Color(0xFF06D6A0),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(28),
         boxShadow: [
           BoxShadow(
-            color: AppTheme.accentPurple.withOpacity(0.25),
-            blurRadius: 32,
-            offset: const Offset(0, 12),
+            color: Colors.black.withOpacity(0.3),
+            blurRadius: 20,
+            offset: const Offset(0, 10),
           ),
         ],
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Stack(
         children: [
-          Text(
-            'Toplam Bakiye',
-            style: TextStyle(
-              color: Colors.white.withOpacity(0.7),
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          const SizedBox(height: 8),
-          Text(
-            '₺${balance.toStringAsFixed(2)}',
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 40,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -1.5,
-            ),
-          ),
-          const SizedBox(height: 20),
+          // Base Dark Background
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: Colors.white.withOpacity(0.12),
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: Colors.white.withOpacity(0.08)),
+              borderRadius: BorderRadius.circular(28),
+              gradient: const LinearGradient(
+                colors: [Color(0xFF1E1E2C), Color(0xFF111118)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              border: Border.all(color: Colors.white.withOpacity(0.06), width: 1.5),
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
+          ),
+          // Top Right Glow
+          Positioned(
+            top: -60,
+            right: -60,
+            child: Container(
+              width: 200,
+              height: 200,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppTheme.accentPurple.withOpacity(0.4),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Bottom Left Glow
+          Positioned(
+            bottom: -60,
+            left: -40,
+            child: Container(
+              width: 180,
+              height: 180,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppTheme.accentBlue.withOpacity(0.35),
+                    Colors.transparent,
+                  ],
+                ),
+              ),
+            ),
+          ),
+          // Content
+          Padding(
+            padding: const EdgeInsets.all(28),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.lock_rounded, color: Colors.white, size: 16),
-                const SizedBox(width: 8),
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Toplam Bakiye',
+                      style: TextStyle(
+                        color: Colors.white.withOpacity(0.7),
+                        fontSize: 15,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Icon(Icons.account_balance_wallet_rounded, color: Colors.white.withOpacity(0.3), size: 24),
+                  ],
+                ),
+                const SizedBox(height: 12),
                 Text(
-                  'Escrow: ₺${escrow.toStringAsFixed(2)}',
-                  style: TextStyle(
-                    color: Colors.white.withOpacity(0.9),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
+                  '₺${balance.toStringAsFixed(2)}',
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 42,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: -1.2,
+                  ),
+                ),
+                const SizedBox(height: 24),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withOpacity(0.25),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: Colors.white.withOpacity(0.08)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.lock_rounded, color: AppTheme.accentOrange.withOpacity(0.9), size: 16),
+                      const SizedBox(width: 8),
+                      Text(
+                        'Escrow (Kilitli): ₺${escrow.toStringAsFixed(2)}',
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.85),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],
@@ -269,9 +322,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Widget _buildTransactionCard(WalletTransaction t) {
     final isIncome = t.amount > 0;
-    final desc = t.description?.toLowerCase() ?? '';
-    final isPending = desc.contains('bekliyor') || desc.contains('alındı');
-    final isCancelled = desc.contains('iptal');
+    final rawDesc = t.description ?? '';
+    final descLower = rawDesc.toLowerCase();
+    
+    // Check both raw and lower to bypass Turkish 'İ' lowercase issues
+    final isPending = descLower.contains('bekliyor') || rawDesc.contains('Bekliyor') || descLower.contains('alındı') || rawDesc.contains('Alındı');
+    final isCancelled = descLower.contains('iptal') || rawDesc.contains('İptal');
 
     final color = isCancelled
         ? AppTheme.accentRed
