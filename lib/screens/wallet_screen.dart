@@ -1354,7 +1354,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               try {
                                 await ref.read(databaseServiceProvider).createWithdrawRequest(user.uid, amount, address);
                                 
-                                EmailService.sendWithdrawalNotification(
+                                await EmailService.sendWithdrawalNotification(
                                   userEmail: user.email ?? 'Bilinmeyen E-posta',
                                   amountTry: amount,
                                   bep20Address: address,
