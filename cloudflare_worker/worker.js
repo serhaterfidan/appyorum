@@ -345,11 +345,14 @@ async function processPendingDeposits(env) {
   if (!logsData.result || logsData.result.length === 0) return "Zincirde yeni transfer yok.";
 
   let matchedCount = 0;
+  const usedTxHashes = new Set();
 
   for (const [intentId, intent] of Object.entries(intentsData)) {
     for (const log of logsData.result) {
+      if (usedTxHashes.has(log.transactionHash)) continue;
       const receivedUsdtParsed = parseInt(log.data, 16) / 1e18;
       if (Math.abs(receivedUsdtParsed - intent.exactAmountUsdt) < 0.00001) {
+        usedTxHashes.add(log.transactionHash);
         await completeDeposit(env, intentId, intent, log.transactionHash);
         matchedCount++;
         break;
