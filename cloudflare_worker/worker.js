@@ -279,6 +279,8 @@ async function handleApproveReview(request, env, headers) {
 async function processPendingDeposits(env) {
   const MASTER_WALLET = env.MASTER_WALLET;
   const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
+  const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+  const BSC_RPC = 'https://bsc-dataseed.binance.org/';
   
   const intentsUrl = `${env.FIREBASE_DB_URL}/deposit_intents.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
   const intentsResponse = await fetch(intentsUrl);
@@ -290,10 +292,9 @@ async function processPendingDeposits(env) {
   const now = Date.now();
   let expiredCount = 0;
 
-  // Önce süresi dolan faturalari temizle (Firebase log şişmesini engeller)
+  // Önce süresi dolan faturalari temizle
   for (const [intentId, intent] of Object.entries(intentsData)) {
     if (now - intent.createdAt > EXPIRATION_MS) {
-      // Intent'i silerek veritabanında yer aç (satırı iptal et)
       await fetch(`${env.FIREBASE_DB_URL}/deposit_intents/${intentId}.json?auth=${env.FIREBASE_SECRET}`, {
         method: 'DELETE',
       });
@@ -310,24 +311,46 @@ async function processPendingDeposits(env) {
 
   if (Object.keys(intentsData).length === 0) return `Temizlenen eski kayıt: ${expiredCount}. Taranacak yeni işlem yok.`;
 
-  const bscScanUrl = `https://api.etherscan.io/v2/api?chainid=56&module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${MASTER_WALLET}&page=1&offset=20&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
-  const txResponse = await fetch(bscScanUrl);
-  const txData = await txResponse.json();
+  // BSC RPC ile son ~1 saatteki USDT transferlerini tara (1200 blok ≈ 1 saat)
+  const blockRes = await fetch(BSC_RPC, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_blockNumber', params: [], id: 1 }),
+  });
+  const blockData = await blockRes.json();
+  const currentBlock = parseInt(blockData.result, 16);
+  const fromBlock = '0x' + (currentBlock - 1200).toString(16);
 
-  if (txData.status !== "1" || !txData.result) return "BscScan listesinde yeni transfer yok.";
+  const toAddressPadded = '0x000000000000000000000000' + MASTER_WALLET.slice(2).toLowerCase();
 
-  const transactions = txData.result;
+  const logsRes = await fetch(BSC_RPC, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      method: 'eth_getLogs',
+      params: [{
+        fromBlock: fromBlock,
+        toBlock: 'latest',
+        address: USDT_CONTRACT,
+        topics: [TRANSFER_TOPIC, null, toAddressPadded],
+      }],
+      id: 1,
+    }),
+  });
+  const logsData = await logsRes.json();
+
+  if (!logsData.result || logsData.result.length === 0) return "Zincirde yeni transfer yok.";
+
   let matchedCount = 0;
 
   for (const [intentId, intent] of Object.entries(intentsData)) {
-    for (const tx of transactions) {
-      if (tx.to.toLowerCase() === MASTER_WALLET.toLowerCase()) {
-        const receivedUsdtParsed = parseFloat(tx.value) / 1e18;
-        if (Math.abs(receivedUsdtParsed - intent.exactAmountUsdt) < 0.00001) {
-          await completeDeposit(env, intentId, intent, tx.hash);
-          matchedCount++;
-          break;
-        }
+    for (const log of logsData.result) {
+      const receivedUsdtParsed = parseInt(log.data, 16) / 1e18;
+      if (Math.abs(receivedUsdtParsed - intent.exactAmountUsdt) < 0.00001) {
+        await completeDeposit(env, intentId, intent, log.transactionHash);
+        matchedCount++;
+        break;
       }
     }
   }
@@ -372,7 +395,9 @@ async function completeDeposit(env, intentId, intentData, txHash) {
 
 async function processPendingWithdrawals(env) {
   const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
-  const usdToTryRate = 32.5; // Constants.dart ile aynı tutulabilir veya configden alınabilir.
+  const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
+  const BSC_RPC = 'https://bsc-dataseed.binance.org/';
+  const usdToTryRate = 32.5;
 
   const requestsUrl = `${env.FIREBASE_DB_URL}/withdraw_requests.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
   const response = await fetch(requestsUrl);
@@ -380,33 +405,53 @@ async function processPendingWithdrawals(env) {
 
   if (!requestsData) return "Bekleyen çekim emri yok.";
 
+  // Son blok numarasını al
+  const blockRes = await fetch(BSC_RPC, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_blockNumber', params: [], id: 1 }),
+  });
+  const blockData = await blockRes.json();
+  const currentBlock = parseInt(blockData.result, 16);
+  const fromBlock = '0x' + (currentBlock - 1200).toString(16);
+
   let matchedCount = 0;
   for (const [reqId, request] of Object.entries(requestsData)) {
     if (!request.address || !request.amount) continue;
 
-    // Hedef (kullanıcı) cüzdanına gelen işlemleri tara
-    const bscScanUrl = `https://api.etherscan.io/v2/api?chainid=56&module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${request.address}&page=1&offset=5&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
-    const txResponse = await fetch(bscScanUrl);
-    const txData = await txResponse.json();
+    const toAddressPadded = '0x000000000000000000000000' + request.address.slice(2).toLowerCase();
 
-    if (txData.status !== "1" || !txData.result) continue;
+    const logsRes = await fetch(BSC_RPC, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        method: 'eth_getLogs',
+        params: [{
+          fromBlock: fromBlock,
+          toBlock: 'latest',
+          address: USDT_CONTRACT,
+          topics: [TRANSFER_TOPIC, null, toAddressPadded],
+        }],
+        id: 1,
+      }),
+    });
+    const logsData = await logsRes.json();
 
-    for (const tx of txData.result) {
-      if (tx.to.toLowerCase() === request.address.toLowerCase()) {
-        const receivedUsdtParsed = parseFloat(tx.value) / 1e18;
-        const expectedUsdt = request.amount / usdToTryRate;
-        
-        // Borsaların kesintisi olabileceği için 2 USDT esneklik payı bırakıyoruz
-        if (Math.abs(receivedUsdtParsed - expectedUsdt) < 2.0) {
-           await completeWithdrawal(env, reqId, request, tx.hash);
-           matchedCount++;
-           break;
-        }
+    if (!logsData.result || logsData.result.length === 0) continue;
+
+    for (const log of logsData.result) {
+      const receivedUsdtParsed = parseInt(log.data, 16) / 1e18;
+      const expectedUsdt = request.amount / usdToTryRate;
+
+      if (Math.abs(receivedUsdtParsed - expectedUsdt) < 2.0) {
+        await completeWithdrawal(env, reqId, request, log.transactionHash);
+        matchedCount++;
+        break;
       }
     }
-    
-    // BscScan Rate Limit'e takılmamak için hafif bekleme
-    await new Promise(r => setTimeout(r, 250));
+
+    await new Promise(r => setTimeout(r, 100));
   }
   return `Çekim Tarama Bitti. Onaylanan: ${matchedCount}`;
 }
