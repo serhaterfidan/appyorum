@@ -184,24 +184,28 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               child: Row(
                 children: [
                   Expanded(
-                    child: AppTheme.gradientText(
-                      gradient: AppTheme.tealGradient,
-                      child: const FittedBox(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: FittedBox(
                         fit: BoxFit.scaleDown,
                         alignment: Alignment.centerLeft,
-                        child: Text(
-                          'Pazardaki İlanlar',
-                          style: TextStyle(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w800,
-                            color: Colors.white,
-                            letterSpacing: -0.5,
+                        child: AppTheme.gradientText(
+                          gradient: AppTheme.tealGradient,
+                          child: const Text(
+                            'Pazardaki İlanlar',
+                            maxLines: 1,
+                            style: TextStyle(
+                              fontSize: 20,
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white,
+                              letterSpacing: -0.5,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                  const Spacer(),
+                  const SizedBox(width: 12),
                   listingsAsync.whenOrNull(
                     data: (listings) => Container(
                       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),

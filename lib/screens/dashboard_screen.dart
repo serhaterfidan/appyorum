@@ -44,13 +44,14 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             floating: true,
             snap: true,
             backgroundColor: AppTheme.primaryDark,
-            title: AppTheme.gradientText(
-              gradient: AppTheme.tealGradient,
-              child: const FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text(
+            title: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: AppTheme.gradientText(
+                gradient: AppTheme.tealGradient,
+                child: const Text(
                   'Dashboard',
+                  maxLines: 1,
                   style: TextStyle(
                     fontSize: 24,
                     fontWeight: FontWeight.w800,
