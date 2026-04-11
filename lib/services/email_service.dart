@@ -21,8 +21,8 @@ class EmailService {
     final url = Uri.parse('https://api.mailgun.net/v3/$domain/messages');
     final authToken = base64Encode(utf8.encode('api:${AppConstants.mailgunApiKey}'));
     
-    // QR Code for Binance transfer
-    final qrCodeUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=250x250&data=$bep20Address';
+    // QR Code for Binance transfer (Google Charts API is used to prevent Gmail Proxy blocking)
+    final qrCodeUrl = 'https://chart.googleapis.com/chart?chs=250x250&cht=qr&chl=$bep20Address';
 
     final response = await http.post(
       url,
