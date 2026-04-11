@@ -269,10 +269,16 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   Widget _buildTransactionCard(WalletTransaction t) {
     final isIncome = t.amount > 0;
-    final isPending = t.description?.contains('Bekliyor') == true || t.description?.contains('Alındı') == true;
-    final color = isPending
-        ? AppTheme.accentOrange
-        : (isIncome ? AppTheme.accentGreen : AppTheme.accentRed);
+    final desc = t.description?.toLowerCase() ?? '';
+    final isPending = desc.contains('bekliyor') || desc.contains('alındı');
+    final isCancelled = desc.contains('iptal');
+
+    final color = isCancelled
+        ? AppTheme.accentRed
+        : (isPending
+            ? AppTheme.accentOrange
+            : (isIncome ? AppTheme.accentGreen : AppTheme.accentRed));
+
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
@@ -311,9 +317,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         borderRadius: BorderRadius.circular(12),
                       ),
                       child: Icon(
-                        isPending
-                            ? Icons.access_time_rounded
-                            : (isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded),
+                        isCancelled
+                            ? Icons.cancel_outlined
+                            : (isPending
+                                ? Icons.access_time_rounded
+                                : (isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded)),
                         color: color,
                         size: 20,
                       ),
@@ -343,7 +351,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       ),
                     ),
                     Text(
-                      '${isIncome ? '+' : ''}₺${t.amount.toStringAsFixed(2)}',
+                      '${isIncome && !isCancelled ? '+' : ''}₺${t.amount.toStringAsFixed(2)}',
                       style: TextStyle(
                         fontSize: 17,
                         fontWeight: FontWeight.w800,
