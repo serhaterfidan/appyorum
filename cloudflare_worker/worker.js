@@ -43,12 +43,18 @@ export default {
         return new Response(JSON.stringify({ status: 'success', depositData: depResult, withdrawData: withResult }), { headers });
       }
 
-      // Endpoint 2: Withdraw Request (Secure)
+      // Endpoint 2: USDT/TRY Live Rate
+      if (request.method === "GET" && url.pathname.includes("/usdt-rate")) {
+        const rate = await fetchUsdtTryRate();
+        return new Response(JSON.stringify({ rate }), { headers });
+      }
+
+      // Endpoint 3: Withdraw Request (Secure)
       if (request.method === "POST" && url.pathname.endsWith("/withdraw")) {
         return await handleWithdraw(request, env, headers);
       }
 
-      // Endpoint 3: Approve Review (Secure)
+      // Endpoint 4: Approve Review (Secure)
       if (request.method === "POST" && url.pathname.endsWith("/approve-review")) {
         return await handleApproveReview(request, env, headers);
       }
@@ -83,6 +89,23 @@ export default {
     })());
   }
 };
+
+// ------ USDT/TRY KUR SORGULAMA (Binance API - Ücretsiz) ------
+
+async function fetchUsdtTryRate() {
+  const FALLBACK_RATE = 44.63;
+  try {
+    const res = await fetch('https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY', {
+      headers: { 'User-Agent': 'AppYorum-Worker/1.0' },
+    });
+    if (!res.ok) return FALLBACK_RATE;
+    const data = await res.json();
+    const rate = parseFloat(data.price);
+    return isNaN(rate) ? FALLBACK_RATE : rate;
+  } catch {
+    return FALLBACK_RATE;
+  }
+}
 
 // ------ GÜVENLİ KİMLİK DOĞRULAMA ------
 
@@ -410,7 +433,7 @@ async function processPendingWithdrawals(env) {
   const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
   const BSC_RPC = 'https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3';
-  const usdToTryRate = 32.5;
+  const usdToTryRate = await fetchUsdtTryRate(); // Binance API'den dinamik kur
 
   const requestsUrl = `${env.FIREBASE_DB_URL}/withdraw_requests.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
   const response = await fetch(requestsUrl);

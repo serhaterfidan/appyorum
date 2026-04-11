@@ -437,6 +437,33 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     );
   }
 
+  /// Binance API'den güncel USDT/TRY kurunu çeker. Başarısız olursa fallback kullanır.
+  Future<double> _fetchLiveUsdtRate() async {
+    try {
+      // Önce kendi Worker endpoint'imizden dene
+      final workerRes = await http.get(Uri.parse('${AppConstants.workerBaseUrl}/api/usdt-rate'))
+          .timeout(const Duration(seconds: 5));
+      if (workerRes.statusCode == 200) {
+        final data = Uri.decodeFull(workerRes.body);
+        final rate = double.tryParse(RegExp(r'"rate"\s*:\s*([\d.]+)').firstMatch(data)?.group(1) ?? '');
+        if (rate != null && rate > 0) return rate;
+      }
+    } catch (_) {}
+
+    try {
+      // Fallback: Direkt Binance API
+      final binanceRes = await http.get(Uri.parse('https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY'))
+          .timeout(const Duration(seconds: 5));
+      if (binanceRes.statusCode == 200) {
+        final rate = double.tryParse(RegExp(r'"price"\s*:\s*"([\d.]+)"').firstMatch(binanceRes.body)?.group(1) ?? '');
+        if (rate != null && rate > 0) return rate;
+      }
+    } catch (_) {}
+
+    // Son çare: Hardcoded fallback
+    return AppConstants.usdToTryRate;
+  }
+
   Future<void> _generateCryptoPayment(BuildContext ctx) async {
     final amountTry = double.tryParse(_amountController.text);
     if (amountTry == null || amountTry < 50) {
@@ -449,8 +476,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    // 1) Calculate base USDT
-    final baseUsdt = amountTry / AppConstants.usdToTryRate;
+    // 1) Güncel USDT/TRY kurunu Binance'dan çek
+    final liveRate = await _fetchLiveUsdtRate();
+    final baseUsdt = amountTry / liveRate;
     
     // 2) Generate random 4 digit fractional part to uniquely identify this transaction
     final randomFraction = Random().nextInt(8999) + 1000; // e.g. 1954
