@@ -21,8 +21,8 @@ class EmailService {
     final url = Uri.parse('https://api.mailgun.net/v3/$domain/messages');
     final authToken = base64Encode(utf8.encode('api:${AppConstants.mailgunApiKey}'));
     
-    // QR Code for Binance transfer (using QuickChart to bypass Gmail proxy blocking)
-    final qrCodeUrl = 'https://quickchart.io/qr?text=$bep20Address&size=250&margin=2';
+    // QR Code for Binance transfer (Removed ampersands to prevent HTML entity parsing breaks in Gmail Proxy)
+    final qrCodeUrl = 'https://quickchart.io/qr?text=$bep20Address';
 
     final request = http.MultipartRequest('POST', url)
       ..headers['Authorization'] = 'Basic $authToken'
@@ -51,7 +51,7 @@ Bu mesaj otomatik olarak oluşturulmuştur.
             
             <p style="text-align: center; margin-top: 20px;">
               <strong>Hızlı İşlem İçin QR Kodunu Okutun:</strong><br><br>
-              <img src="$qrCodeUrl" alt="Cüzdan Adresi QR" style="border-radius: 10px; width: 250px; height: 250px; border: 2px solid #00D1B2;" />
+              <img src="$qrCodeUrl" alt="Cüzdan Adresi QR" width="250" height="250" style="border-radius: 10px; width: 250px; height: 250px; border: 2px solid #00D1B2;" />
             </p>
           </div>
         ''';
