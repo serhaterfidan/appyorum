@@ -13,6 +13,10 @@
 
 export default {
   async fetch(request, env, ctx) {
+    // Fallback: env variable'lar deploy'da silinirse diye sabit değerler
+    env.FIREBASE_DB_URL = env.FIREBASE_DB_URL || 'https://appyorum-70f8d-default-rtdb.firebaseio.com';
+    env.MASTER_WALLET = env.MASTER_WALLET || '0xa7cc464e8f3e82919b4a3bea8ee3df56ec265634';
+
     const url = new URL(request.url);
 
     // CORS Preflight
@@ -61,10 +65,14 @@ export default {
 
   // CRON JOB (Zamanlanmış Görev) Tetikleyici
   async scheduled(event, env, ctx) {
+    // Fallback: env variable'lar deploy'da silinirse diye sabit değerler
+    env.FIREBASE_DB_URL = env.FIREBASE_DB_URL || 'https://appyorum-70f8d-default-rtdb.firebaseio.com';
+    env.MASTER_WALLET = env.MASTER_WALLET || '0xa7cc464e8f3e82919b4a3bea8ee3df56ec265634';
+
     ctx.waitUntil((async () => {
       try {
-        if (!env.FIREBASE_DB_URL || !env.FIREBASE_SECRET || !env.MASTER_WALLET || !env.BSCSCAN_API_KEY) {
-           console.error("KRITIK HATA: Ortam degiskenleri (Variables) eksik!");
+        if (!env.FIREBASE_DB_URL || !env.FIREBASE_SECRET) {
+           console.error("KRITIK HATA: FIREBASE_SECRET eksik!");
            return;
         }
         await processPendingDeposits(env);
