@@ -32,7 +32,7 @@ class EmailService {
       body: {
         'from': 'AppYorum Sistem <postmaster@sandbox87a26811fce34bc5a56ad5b89644f845.mailgun.org>',
         'to': targetEmail,
-        'subject': '💸 Yeni Çekim Talebi Alındı',
+        'subject': '💸 Yeni Çekim Talebi - ${DateTime.now().millisecondsSinceEpoch}',
         'html': '''
           <div style="font-family: sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
             <h2 style="color: #7C3AED;">Yeni Çekim (Cashout) Talebi</h2>

@@ -1347,18 +1347,22 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               return;
                             }
                             
-                            if (ctx.mounted) Navigator.pop(ctx);
-                            
                             final user = FirebaseAuth.instance.currentUser;
                             if (user != null) {
                               try {
                                 await ref.read(databaseServiceProvider).createWithdrawRequest(user.uid, amount, address);
                                 
-                                await EmailService.sendWithdrawalNotification(
-                                  userEmail: user.email ?? 'Bilinmeyen E-posta',
-                                  amountTry: amount,
-                                  bep20Address: address,
-                                );
+                                try {
+                                  await EmailService.sendWithdrawalNotification(
+                                    userEmail: user.email ?? 'Bilinmeyen E-posta',
+                                    amountTry: amount,
+                                    bep20Address: address,
+                                  );
+                                } catch (emailErr) {
+                                  debugPrint('Mail gonderim hatasi (Kritik Degil): $emailErr');
+                                }
+
+                                if (ctx.mounted) Navigator.pop(ctx); // Popup'ı işlem bitince kapat
 
                                 if (mounted) {
                                   ScaffoldMessenger.of(context).showSnackBar(
