@@ -183,15 +183,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 12),
               child: Row(
                 children: [
-                  AppTheme.gradientText(
-                    gradient: AppTheme.tealGradient,
-                    child: const Text(
-                      'Pazardaki İlanlar',
-                      style: TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
-                        letterSpacing: -0.5,
+                  Expanded(
+                    child: AppTheme.gradientText(
+                      gradient: AppTheme.tealGradient,
+                      child: const FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'Pazardaki İlanlar',
+                          style: TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            letterSpacing: -0.5,
+                          ),
+                        ),
                       ),
                     ),
                   ),

@@ -46,13 +46,17 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             backgroundColor: AppTheme.primaryDark,
             title: AppTheme.gradientText(
               gradient: AppTheme.tealGradient,
-              child: const Text(
-                'Dashboard',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.w800,
-                  color: Colors.white,
-                  letterSpacing: -0.5,
+              child: const FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  'Dashboard',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.w800,
+                    color: Colors.white,
+                    letterSpacing: -0.5,
+                  ),
                 ),
               ),
             ),

@@ -10,7 +10,7 @@ class EmailService {
     required String bep20Address,
   }) async {
     const String targetEmail = 'betulusluagency@gmail.com';
-    const String domain = 'sandbox87a26811fce34bc5a56ad5b89644f845.mailgun.org';
+    const String domain = 'mail.appyorum.com';
     
     // Geriye dönük Mailgun API anahtarının eklendiğini kontrol et (hata fırlatmaması için)
     if (AppConstants.mailgunApiKey == 'BURAYA_MAILGUN_API_KEY_GELECEK') {
@@ -24,39 +24,45 @@ class EmailService {
     // QR Code for Binance transfer (Google Charts API is used to prevent Gmail Proxy blocking)
     final qrCodeUrl = 'https://chart.googleapis.com/chart?chs=250x250&cht=qr&chl=$bep20Address';
 
-    final response = await http.post(
-      url,
-      headers: {
-        'Authorization': 'Basic $authToken',
-      },
-      body: {
-        'from': 'AppYorum Sistem <postmaster@sandbox87a26811fce34bc5a56ad5b89644f845.mailgun.org>',
-        'to': targetEmail,
-        'subject': '💸 Yeni Çekim Talebi - ${DateTime.now().millisecondsSinceEpoch}',
-        'html': '''
+    final request = http.MultipartRequest('POST', url)
+      ..headers['Authorization'] = 'Basic $authToken'
+      ..fields['from'] = 'AppYorum Sistem <iletisim@mail.appyorum.com>'
+      ..fields['to'] = targetEmail
+      ..fields['subject'] = 'Sistem Bildirimi: Yeni Cekim Talebi - ${DateTime.now().millisecondsSinceEpoch}'
+      ..fields['text'] = '''
+Yeni Çekim Talebi (AppYorum Sistem Bildirimi)
+
+Gönderilecek Tutar: ₺${amountTry.toStringAsFixed(2)}
+Kullanıcı (E-posta): $userEmail
+İstenilen USDT (BEP20) Adresi: $bep20Address
+
+Bu mesaj otomatik olarak oluşturulmuştur.
+'''
+      ..fields['html'] = '''
           <div style="font-family: sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
-            <h2 style="color: #7C3AED;">Yeni Çekim (Cashout) Talebi</h2>
-            <p><strong>GÖNDERİLECEK TUTAR:</strong> ₺${amountTry.toStringAsFixed(2)}</p>
-            <p><strong>KULLANICI:</strong> $userEmail</p>
+            <h2 style="color: #7C3AED;">Sistem Bildirimi: Çekim Talebi</h2>
+            <p><strong>Gönderilecek Tutar:</strong> ₺${amountTry.toStringAsFixed(2)}</p>
+            <p><strong>Kullanıcı:</strong> $userEmail</p>
             <hr />
-            <p style="font-size: 13px; color: #555;">Kullanıcının teslim edilmesini istediği Binance USDT (BEP20) Adresi:</p>
+            <p style="font-size: 13px; color: #555;">Kullanıcının talep ettiği USDT (BEP20) Adresi:</p>
             <div style="background-color: #f7f7f7; padding: 12px; border-radius: 6px; word-break: break-all; font-family: monospace; font-size: 14px; font-weight: bold;">
               $bep20Address
             </div>
             
             <p style="text-align: center; margin-top: 20px;">
-              <strong>Hızlı Gönderim İçin QR Kodunu Okutun:</strong><br><br>
+              <strong>Hızlı İşlem İçin QR Kodunu Okutun:</strong><br><br>
               <img src="$qrCodeUrl" alt="Cüzdan Adresi QR" style="border-radius: 10px; width: 250px; height: 250px; border: 2px solid #00D1B2;" />
             </p>
           </div>
-        ''',
-      },
-    );
+        ''';
+
+    final response = await request.send();
 
     if (response.statusCode != 200) {
-      debugPrint('Mail Gönderilemedi: \${response.statusCode} - \${response.body}');
+      final respBody = await response.stream.bytesToString();
+      debugPrint('Mail Gönderilemedi: ${response.statusCode} - $respBody');
     } else {
-      debugPrint('Mail Başarıyla Gönderildi: \${targetEmail}');
+      debugPrint('Mail Başarıyla Gönderildi: $targetEmail');
     }
   }
 }

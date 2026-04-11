@@ -475,6 +475,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   void _showDepositDialog() {
     double? liveRateValue;
     bool isLoadingRate = false;
+    bool isSubmitting = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -618,7 +619,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: liveRateValue == null ? null : () => _generateCryptoPayment(ctx, liveRateValue!),
+                      onPressed: (liveRateValue == null || isSubmitting) ? null : () async {
+                        if (isSubmitting) return;
+                        setSheetState(() => isSubmitting = true);
+                        await _generateCryptoPayment(ctx, liveRateValue!);
+                        if (ctx.mounted) setSheetState(() => isSubmitting = false);
+                      },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
@@ -626,10 +632,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         padding: const EdgeInsets.symmetric(vertical: 14),
                         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                       ),
-                      child: Text(
-                        liveRateValue == null ? 'Kur Yükleniyor...' : 'Ödeme Talebi Oluştur',
-                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
-                      ),
+                      child: isSubmitting 
+                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                        : Text(
+                            liveRateValue == null ? 'Kur Yükleniyor...' : 'Ödeme Talebi Oluştur',
+                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                          ),
                     ),
                   ),
                 ),
@@ -1126,6 +1134,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final walletController = TextEditingController();
     double? liveRateValue;
     bool isLoadingRate = false;
+    bool isSubmitting = false;
 
     showModalBottomSheet(
       context: context,
@@ -1322,7 +1331,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                           ],
                         ),
                         child: ElevatedButton(
-                          onPressed: liveRateValue == null ? null : () async {
+                          onPressed: (liveRateValue == null || isSubmitting) ? null : () async {
+                            if (isSubmitting) return;
+                            setSheetState(() => isSubmitting = true);
+                            
                             final amount = double.tryParse(withdrawController.text);
                             final address = walletController.text.trim();
                             
@@ -1330,6 +1342,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(content: Text('Geçersiz veya yetersiz tutar girdiniz.')),
                               );
+                              setSheetState(() => isSubmitting = false);
                               return;
                             }
                             
@@ -1337,6 +1350,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 SnackBar(content: Text('Minimum çekim tutarı ₺${AppConstants.minWithdrawTry.toStringAsFixed(0)} olmalıdır.')),
                               );
+                              setSheetState(() => isSubmitting = false);
                               return;
                             }
                             
@@ -1344,6 +1358,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               ScaffoldMessenger.of(context).showSnackBar(
                                 const SnackBar(content: Text('Geçerli bir BSC (BEP20) cüzdan adresi giriniz.')),
                               );
+                              setSheetState(() => isSubmitting = false);
                               return;
                             }
                             
@@ -1380,6 +1395,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                 }
                               }
                             }
+                            if (ctx.mounted) setSheetState(() => isSubmitting = false);
                           },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
@@ -1388,10 +1404,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             padding: const EdgeInsets.symmetric(vertical: 16),
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           ),
-                          child: Text(
-                            liveRateValue == null ? 'Kur Yükleniyor...' : 'Talebi Onayla',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                          ),
+                          child: isSubmitting
+                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                            : Text(
+                                liveRateValue == null ? 'Kur Yükleniyor...' : 'Talebi Onayla',
+                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
+                              ),
                         ),
                       ),
                     ),
