@@ -468,7 +468,7 @@ async function processPendingWithdrawals(env) {
           fromBlock: fromBlock,
           toBlock: 'latest',
           address: USDT_CONTRACT,
-          topics: [TRANSFER_TOPIC, fromAddressPadded, toAddressPadded], // Secure: Strict Sender && strict Receiver checks
+          topics: [TRANSFER_TOPIC, null, toAddressPadded], // changed fromAddressPadded to null to allow Admin to send via Binance
         }],
         id: 1,
       }),
