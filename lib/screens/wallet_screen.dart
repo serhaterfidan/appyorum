@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
@@ -360,79 +361,170 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   }
 
   void _showDepositDialog() {
+    double? liveRateValue;
+    bool isLoadingRate = false;
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceDark,
+      backgroundColor: const Color(0xFF1A1A2E),
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) {
+          // Fetch live rate on first build
+          if (liveRateValue == null && !isLoadingRate) {
+            isLoadingRate = true;
+            _fetchLiveUsdtRate().then((rate) {
+              if (ctx.mounted) setSheetState(() => liveRateValue = rate);
+            });
+          }
+          return Padding(
+            padding: EdgeInsets.fromLTRB(
+              20, 24, 20, MediaQuery.of(ctx).viewInsets.bottom + 20,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: AppTheme.accentGreen.withOpacity(0.2),
-                    shape: BoxShape.circle,
+                // Handle bar
+                Center(
+                  child: Container(
+                    width: 40, height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withOpacity(0.2),
+                      borderRadius: BorderRadius.circular(2),
+                    ),
                   ),
-                  child: const Icon(Icons.currency_bitcoin_rounded, color: AppTheme.accentGreen),
                 ),
-                const SizedBox(width: 12),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [AppTheme.accentGreen.withOpacity(0.3), AppTheme.accentTeal.withOpacity(0.15)],
+                        ),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(Icons.currency_bitcoin_rounded, color: AppTheme.accentGreen, size: 22),
+                    ),
+                    const SizedBox(width: 12),
+                    const Text(
+                      'Kripto (USDT) İle Yükle',
+                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                // Live rate badge
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withOpacity(0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: Colors.white.withOpacity(0.08)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6, height: 6,
+                        decoration: BoxDecoration(
+                          color: liveRateValue != null ? AppTheme.accentGreen : AppTheme.accentOrange,
+                          shape: BoxShape.circle,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        liveRateValue != null
+                            ? 'Güncel Kur: 1 USDT = ₺${liveRateValue!.toStringAsFixed(2)}'
+                            : 'Kur yükleniyor...',
+                        style: TextStyle(
+                          color: liveRateValue != null ? AppTheme.accentGreen : AppTheme.accentOrange,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 16),
                 const Text(
-                  'Kripto (USDT) İle Yükle',
-                  style: TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.w700,
-                    color: AppTheme.textPrimary,
+                  'Harcamak istediğiniz TL bakiye tutarını girin. Güncel USDT kuruna göre ödeme adresi oluşturulacaktır.',
+                  style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: _amountController,
+                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  decoration: InputDecoration(
+                    labelText: 'Bakiye Tutarı (₺)',
+                    prefixIcon: const Icon(Icons.payments_rounded),
+                    filled: true,
+                    fillColor: Colors.white.withOpacity(0.04),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: BorderSide.none,
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14),
+                      borderSide: const BorderSide(color: AppTheme.accentGreen),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Wrap(
+                  spacing: 8,
+                  children: [100, 250, 500, 1000].map((amount) {
+                    return ActionChip(
+                      label: Text('₺$amount', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      backgroundColor: Colors.white.withOpacity(0.06),
+                      side: BorderSide(color: Colors.white.withOpacity(0.1)),
+                      onPressed: () => _amountController.text = amount.toString(),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 24),
+                SizedBox(
+                  width: double.infinity,
+                  height: 52,
+                  child: Container(
+                    decoration: BoxDecoration(
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF06D6A0), Color(0xFF00B4D8)],
+                      ),
+                      borderRadius: BorderRadius.circular(14),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.accentGreen.withOpacity(0.3),
+                          blurRadius: 16,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: ElevatedButton(
+                      onPressed: liveRateValue == null ? null : () => _generateCryptoPayment(ctx, liveRateValue!),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.transparent,
+                        shadowColor: Colors.transparent,
+                        disabledBackgroundColor: Colors.transparent,
+                        padding: const EdgeInsets.symmetric(vertical: 14),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                      ),
+                      child: Text(
+                        liveRateValue == null ? 'Kur Yükleniyor...' : 'Ödeme Talebi Oluştur',
+                        style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
+                      ),
+                    ),
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 16),
-            const Text(
-              'Uygulamada harcamak istediğiniz TL bakiye siparişini girin. Size özel USDT gönderme adresi oluşturulacaktır.',
-              style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _amountController,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              decoration: const InputDecoration(
-                labelText: 'Bakiye Tutarı (₺)',
-                prefixIcon: Icon(Icons.payments_rounded),
-              ),
-            ),
-            const SizedBox(height: 12),
-            // Quick amounts
-            Wrap(
-              spacing: 8,
-              children: [100, 250, 500, 1000].map((amount) {
-                return ActionChip(
-                  label: Text('₺$amount'),
-                  onPressed: () =>
-                      _amountController.text = amount.toString(),
-                );
-              }).toList(),
-            ),
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: () => _generateCryptoPayment(ctx),
-                child: const Text('Ödeme Talebi Oluştur'),
-              ),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
   }
@@ -440,7 +532,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   /// Binance API'den güncel USDT/TRY kurunu çeker. Başarısız olursa fallback kullanır.
   Future<double> _fetchLiveUsdtRate() async {
     try {
-      // Önce kendi Worker endpoint'imizden dene
       final workerRes = await http.get(Uri.parse('${AppConstants.workerBaseUrl}/api/usdt-rate'))
           .timeout(const Duration(seconds: 5));
       if (workerRes.statusCode == 200) {
@@ -451,7 +542,6 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     } catch (_) {}
 
     try {
-      // Fallback: Direkt Binance API
       final binanceRes = await http.get(Uri.parse('https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY'))
           .timeout(const Duration(seconds: 5));
       if (binanceRes.statusCode == 200) {
@@ -460,11 +550,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       }
     } catch (_) {}
 
-    // Son çare: Hardcoded fallback
     return AppConstants.usdToTryRate;
   }
 
-  Future<void> _generateCryptoPayment(BuildContext ctx) async {
+  Future<void> _generateCryptoPayment(BuildContext ctx, double liveRate) async {
     final amountTry = double.tryParse(_amountController.text);
     if (amountTry == null || amountTry < 50) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -476,25 +565,22 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) return;
 
-    // 1) Güncel USDT/TRY kurunu Binance'dan çek
-    final liveRate = await _fetchLiveUsdtRate();
+    // 1) Güncel kur ile USDT hesapla
     final baseUsdt = amountTry / liveRate;
     
-    // 2) Generate random 4 digit fractional part to uniquely identify this transaction
-    final randomFraction = Random().nextInt(8999) + 1000; // e.g. 1954
-    final fractionString = (randomFraction / 10000).toStringAsFixed(4).substring(1); // e.g. .1954
+    // 2) Benzersiz tanımlama için rastgele 4 haneli ondalık ekle
+    final randomFraction = Random().nextInt(8999) + 1000;
+    final fractionString = (randomFraction / 10000).toStringAsFixed(4).substring(1);
     final exactAmountUsdt = double.parse(baseUsdt.toInt().toString() + fractionString);
 
     try {
-      // 3) Create Intent in DB
       await ref.read(databaseServiceProvider).createDepositIntent(user.uid, amountTry, exactAmountUsdt);
       
       _amountController.clear();
       if (ctx.mounted) Navigator.pop(ctx);
 
-      // 4) Show the Crypto Wallet Information Screen
       if (mounted) {
-        _showCryptoInvoiceScreen(exactAmountUsdt);
+        _showCryptoInvoiceScreen(exactAmountUsdt, liveRate);
       }
     } catch (e) {
       if (mounted) {
@@ -505,156 +591,421 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     }
   }
 
-  void _showCryptoInvoiceScreen(double requiredAmountUsdt) {
+  void _showCryptoInvoiceScreen(double requiredAmountUsdt, double liveRate) {
+    const expirationDuration = Duration(hours: 2);
+    final expiresAt = DateTime.now().add(expirationDuration);
+    
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       isDismissible: false,
-      backgroundColor: AppTheme.surfaceDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(20),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.accentTeal.withOpacity(0.15),
-                    blurRadius: 24,
-                    offset: const Offset(0, 8),
-                  ),
-                ],
-              ),
-              child: QrImageView(
-                data: AppConstants.masterUsdtWallet,
-                version: QrVersions.auto,
-                size: 160.0,
-                backgroundColor: Colors.white,
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'AŞAĞIDAKİ ADRESE TAM OLARAK',
-              style: TextStyle(color: AppTheme.textMuted, fontSize: 13, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '$requiredAmountUsdt USDT',
-              style: const TextStyle(
-                color: AppTheme.accentTeal,
-                fontSize: 32,
-                fontWeight: FontWeight.w900,
-                letterSpacing: -1,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              'gönderin. Bakiye anında yüklenecektir.',
-              style: TextStyle(color: AppTheme.textMuted, fontSize: 13),
-            ),
-            const SizedBox(height: 24),
+      enableDrag: false,
+      backgroundColor: Colors.transparent,
+      builder: (ctx) {
+        Timer? countdownTimer;
+        return StatefulBuilder(
+          builder: (ctx, setSheetState) {
+            // Start countdown timer
+            countdownTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
+              if (ctx.mounted) setSheetState(() {});
+            });
             
-            // Network Warning
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.accentRed.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: AppTheme.accentRed.withOpacity(0.3)),
+            final remaining = expiresAt.difference(DateTime.now());
+            final isExpired = remaining.isNegative;
+            final hours = remaining.inHours.clamp(0, 99);
+            final minutes = (remaining.inMinutes % 60).clamp(0, 59);
+            final seconds = (remaining.inSeconds % 60).clamp(0, 59);
+            final timerText = '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+            final timerProgress = isExpired ? 0.0 : remaining.inSeconds / expirationDuration.inSeconds;
+            
+            return Container(
+              height: MediaQuery.of(ctx).size.height * 0.92,
+              decoration: const BoxDecoration(
+                color: Color(0xFF0D0D14),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
               ),
-              child: const Row(
+              child: Column(
                 children: [
-                  Icon(Icons.warning_rounded, color: AppTheme.accentRed, size: 20),
-                  SizedBox(width: 8),
+                  // Header
+                  Container(
+                    padding: const EdgeInsets.fromLTRB(6, 12, 16, 0),
+                    child: Row(
+                      children: [
+                        IconButton(
+                          onPressed: () {
+                            countdownTimer?.cancel();
+                            Navigator.pop(ctx);
+                          },
+                          icon: Container(
+                            padding: const EdgeInsets.all(8),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withOpacity(0.08),
+                              shape: BoxShape.circle,
+                            ),
+                            child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
+                          ),
+                        ),
+                        const Spacer(),
+                        Text(
+                          'AppYorum',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white.withOpacity(0.6),
+                          ),
+                        ),
+                        const Spacer(),
+                        const SizedBox(width: 48),
+                      ],
+                    ),
+                  ),
+                  
                   Expanded(
-                    child: Text(
-                      'DİKKAT: Yalnızca BSC (BEP20) ağı üzerinden ödeme yapınız. Ve eksik/fazla tutar girmeyiniz.',
-                      style: TextStyle(color: Colors.white, fontSize: 12),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 24),
+                          
+                          // Amount Section
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  '${requiredAmountUsdt.toStringAsFixed(4)} USDT',
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 32,
+                                    fontWeight: FontWeight.w900,
+                                    letterSpacing: -1,
+                                    height: 1,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 8),
+                              GestureDetector(
+                                onTap: () {
+                                  Clipboard.setData(ClipboardData(text: requiredAmountUsdt.toStringAsFixed(4)));
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    const SnackBar(content: Text('Tutar kopyalandı!')),
+                                  );
+                                },
+                                child: Container(
+                                  padding: const EdgeInsets.all(6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.08),
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(Icons.copy_rounded, color: Colors.white.withOpacity(0.5), size: 18),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          
+                          // Network Badge
+                          Row(
+                            children: [
+                              const Text(
+                                'Network · ',
+                                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                              ),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF0B90B).withOpacity(0.15),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: const Text(
+                                  'BSC (BEP20)',
+                                  style: TextStyle(color: Color(0xFFF0B90B), fontSize: 13, fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          
+                          // Rate info
+                          Row(
+                            children: [
+                              Icon(Icons.info_outline_rounded, color: Colors.white.withOpacity(0.4), size: 16),
+                              const SizedBox(width: 6),
+                              Text(
+                                'Güncel Kur: 1 USDT = ₺${liveRate.toStringAsFixed(2)}',
+                                style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13),
+                              ),
+                            ],
+                          ),
+                          
+                          const SizedBox(height: 28),
+                          
+                          // QR + Address Card
+                          Container(
+                            padding: const EdgeInsets.all(20),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFF1A1A2E),
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: Colors.white.withOpacity(0.06)),
+                            ),
+                            child: Column(
+                              children: [
+                                Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    // QR Code
+                                    Container(
+                                      padding: const EdgeInsets.all(8),
+                                      decoration: BoxDecoration(
+                                        color: Colors.white,
+                                        borderRadius: BorderRadius.circular(12),
+                                      ),
+                                      child: QrImageView(
+                                        data: AppConstants.masterUsdtWallet,
+                                        version: QrVersions.auto,
+                                        size: 100.0,
+                                        backgroundColor: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 16),
+                                    // Address info
+                                    Expanded(
+                                      child: Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Alıcı Cüzdan Adresi',
+                                            style: TextStyle(color: AppTheme.accentGreen.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w500),
+                                          ),
+                                          const SizedBox(height: 6),
+                                          Row(
+                                            children: [
+                                              Expanded(
+                                                child: Text(
+                                                  AppConstants.masterUsdtWallet,
+                                                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'monospace'),
+                                                  maxLines: 2,
+                                                  overflow: TextOverflow.ellipsis,
+                                                ),
+                                              ),
+                                              const SizedBox(width: 8),
+                                              GestureDetector(
+                                                onTap: () {
+                                                  Clipboard.setData(const ClipboardData(text: AppConstants.masterUsdtWallet));
+                                                  ScaffoldMessenger.of(context).showSnackBar(
+                                                    const SnackBar(content: Text('Adres kopyalandı!')),
+                                                  );
+                                                },
+                                                child: Container(
+                                                  padding: const EdgeInsets.all(6),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white.withOpacity(0.08),
+                                                    borderRadius: BorderRadius.circular(8),
+                                                  ),
+                                                  child: const Icon(Icons.copy_rounded, color: Colors.white, size: 16),
+                                                ),
+                                              ),
+                                            ],
+                                          ),
+                                          const SizedBox(height: 10),
+                                          Text(
+                                            'TAM OLARAK ${requiredAmountUsdt.toStringAsFixed(4)} USDT gönderin.',
+                                            style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          
+                          const SizedBox(height: 16),
+                          
+                          // Timer & Status Row
+                          Row(
+                            children: [
+                              // Expiration Timer
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1A1A2E),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Colors.white.withOpacity(0.06)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 36, height: 36,
+                                        child: CircularProgressIndicator(
+                                          value: timerProgress,
+                                          strokeWidth: 3,
+                                          backgroundColor: Colors.white.withOpacity(0.08),
+                                          valueColor: AlwaysStoppedAnimation<Color>(
+                                            isExpired ? AppTheme.accentRed : AppTheme.accentGreen,
+                                          ),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          const Text(
+                                            'Kalan Süre',
+                                            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                          ),
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            isExpired ? 'SÜRESİ DOLDU' : timerText,
+                                            style: TextStyle(
+                                              color: isExpired ? AppTheme.accentRed : AppTheme.accentGreen,
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                              fontFamily: 'monospace',
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 12),
+                              // Confirmations
+                              Expanded(
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFF1A1A2E),
+                                    borderRadius: BorderRadius.circular(16),
+                                    border: Border.all(color: Colors.white.withOpacity(0.06)),
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      SizedBox(
+                                        width: 36, height: 36,
+                                        child: CircularProgressIndicator(
+                                          value: 0,
+                                          strokeWidth: 3,
+                                          backgroundColor: Colors.white.withOpacity(0.08),
+                                          valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentGreen),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 12),
+                                      const Column(
+                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        children: [
+                                          Text(
+                                            'Durum',
+                                            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                          ),
+                                          SizedBox(height: 2),
+                                          Text(
+                                            'Bekleniyor',
+                                            style: TextStyle(
+                                              color: AppTheme.accentGreen,
+                                              fontSize: 15,
+                                              fontWeight: FontWeight.w800,
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          
+                          const SizedBox(height: 16),
+                          
+                          // Warning
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            decoration: BoxDecoration(
+                              color: AppTheme.accentRed.withOpacity(0.08),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppTheme.accentRed.withOpacity(0.15)),
+                            ),
+                            child: Row(
+                              children: [
+                                const Icon(Icons.warning_amber_rounded, color: AppTheme.accentRed, size: 20),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    'Yalnızca BSC (BEP20) ağı üzerinden ödeme yapınız. Eksik veya fazla tutar göndermeyin.',
+                                    style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12, height: 1.4),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          
+                          const SizedBox(height: 16),
+                          
+                          // Listening indicator
+                          Container(
+                            padding: const EdgeInsets.all(14),
+                            width: double.infinity,
+                            decoration: BoxDecoration(
+                              color: AppTheme.accentGreen.withOpacity(0.06),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(color: AppTheme.accentGreen.withOpacity(0.15)),
+                            ),
+                            child: Row(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                SizedBox(
+                                  width: 14, height: 14,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: AppTheme.accentGreen.withOpacity(0.8),
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                                const Text(
+                                  'Blockchain Ağı Dinleniyor...',
+                                  style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.w700, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                          
+                          const SizedBox(height: 24),
+                          
+                          // Close Button
+                          SizedBox(
+                            width: double.infinity,
+                            height: 52,
+                            child: OutlinedButton(
+                              onPressed: () {
+                                countdownTimer?.cancel();
+                                Navigator.pop(ctx);
+                              },
+                              style: OutlinedButton.styleFrom(
+                                side: BorderSide(color: Colors.white.withOpacity(0.15)),
+                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                              ),
+                              child: const Text(
+                                'Kapat (Ödeme Yaptım)',
+                                style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 16),
+                        ],
+                      ),
                     ),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(height: 24),
-            
-            // Address Section
-            const Align(
-              alignment: Alignment.centerLeft,
-              child: Text('Şirket USDT (BEP20) Adresi', style: TextStyle(color: AppTheme.textSecondary)),
-            ),
-            const SizedBox(height: 8),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: BoxDecoration(
-                color: Colors.black.withOpacity(0.3),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      AppConstants.masterUsdtWallet,
-                      style: const TextStyle(color: Colors.white, fontSize: 13, fontFamily: 'monospace'),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded, color: AppTheme.accentTeal, size: 20),
-                    onPressed: () {
-                      Clipboard.setData(const ClipboardData(text: AppConstants.masterUsdtWallet));
-                      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Cüzdan Adresi Kopyalandı!')));
-                    },
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 24),
-            
-            Container(
-              padding: const EdgeInsets.all(12),
-              width: double.infinity,
-              decoration: BoxDecoration(
-                color: AppTheme.accentGreen.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(strokeWidth: 2, color: AppTheme.accentGreen),
-                  ),
-                  SizedBox(width: 10),
-                  Text('Ödeme Ağı Dinleniyor...', style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.bold)),
-                ],
-              ),
-            ),
-            
-            const SizedBox(height: 24),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: OutlinedButton(
-                onPressed: () => Navigator.pop(ctx),
-                child: const Text('Kapat (Ödeme Yaptım)'),
-              ),
-            ),
-          ],
-        ),
-      ),
+            );
+          },
+        );
+      },
     );
   }
 
