@@ -17,11 +17,9 @@
       ".indexOn": ["status"]
     },
     "deposit_intents": {
+      ".read": "auth != null",
       ".indexOn": ["status"],
       "$intentId": {
-        ".read": "auth != null",
-        // Users can CREATE new intents (with status), but cannot UPDATE status field on existing records.
-        // Server (with FIREBASE_SECRET) bypasses all rules and can update/delete freely.
         ".write": "auth != null && ((data.val() == null && auth.uid == newData.child('userId').val()) || (data.val() != null && auth.uid == data.child('userId').val() && newData.child('status').val() == data.child('status').val()))"
       }
     },
@@ -29,8 +27,6 @@
       ".read": "auth != null",
       ".indexOn": ["userId"],
       "$txId": {
-        // Users can CREATE transaction records (for pending deposits), but cannot modify existing ones.
-        // Server (with FIREBASE_SECRET) bypasses all rules.
         ".write": "auth != null && data.val() == null"
       }
     },
@@ -38,16 +34,14 @@
       ".read": "auth != null",
       ".indexOn": ["status", "ownerId", "platform"],
       "$listingId": {
-        // Owner can modify other fields, but completedReviews is locked.
         ".write": "auth != null && (auth.uid == $listingId || data.child('ownerId').val() == auth.uid) && (newData.child('completedReviews').val() == data.child('completedReviews').val())"
       }
     },
     "reviews": {
+      ".read": "auth != null",
       ".indexOn": ["listingId", "reviewerId", "listingOwnerId"],
       "$reviewId": {
-        ".read": "auth != null",
         ".write": "auth != null" 
-        // Can be tightened further based on status transitions
       }
     },
     "notifications": {

@@ -164,10 +164,18 @@ class AppTheme {
     required Widget child,
     Gradient? gradient,
   }) {
+    // Flutter Web Gradient Clipping Fix:
+    // letterSpacing ve ShaderMask çakıştığında cümlenin sonunu kırpmasını engeller.
     return ShaderMask(
+      blendMode: BlendMode.srcIn,
       shaderCallback: (bounds) =>
-          (gradient ?? primaryGradient).createShader(bounds),
-      child: child,
+          (gradient ?? primaryGradient).createShader(
+            Rect.fromLTWH(0, 0, bounds.width + 12, bounds.height),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.only(right: 4.0),
+        child: child,
+      ),
     );
   }
 
