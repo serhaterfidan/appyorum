@@ -310,7 +310,7 @@ async function processPendingDeposits(env) {
 
   if (Object.keys(intentsData).length === 0) return `Temizlenen eski kayıt: ${expiredCount}. Taranacak yeni işlem yok.`;
 
-  const bscScanUrl = `https://api.bscscan.com/api?module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${MASTER_WALLET}&page=1&offset=20&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
+  const bscScanUrl = `https://api.etherscan.io/v2/api?chainid=56&module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${MASTER_WALLET}&page=1&offset=20&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
   const txResponse = await fetch(bscScanUrl);
   const txData = await txResponse.json();
 
@@ -385,7 +385,7 @@ async function processPendingWithdrawals(env) {
     if (!request.address || !request.amount) continue;
 
     // Hedef (kullanıcı) cüzdanına gelen işlemleri tara
-    const bscScanUrl = `https://api.bscscan.com/api?module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${request.address}&page=1&offset=5&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
+    const bscScanUrl = `https://api.etherscan.io/v2/api?chainid=56&module=account&action=tokentx&contractaddress=${USDT_CONTRACT}&address=${request.address}&page=1&offset=5&sort=desc&apikey=${env.BSCSCAN_API_KEY}`;
     const txResponse = await fetch(bscScanUrl);
     const txData = await txResponse.json();
 
