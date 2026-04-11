@@ -10,6 +10,7 @@ import 'package:intl/intl.dart';
 import '../core/constants.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import '../services/email_service.dart';
+import 'package:http/http.dart' as http;
 
 class WalletScreen extends ConsumerStatefulWidget {
   const WalletScreen({super.key});
@@ -54,79 +55,100 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           if (user == null) {
             return const Center(child: Text('Giriş yapın'));
           }
-          return ListView(
-            padding: const EdgeInsets.all(20),
-            children: [
-              // Balance Card
-              _buildBalanceCard(user.walletBalance, user.escrowBalance, user.pendingWithdrawals),
-              const SizedBox(height: 16),
+          return RefreshIndicator(
+            color: AppTheme.accentTeal,
+            backgroundColor: AppTheme.surfaceDark,
+            onRefresh: () => _onRefresh(ref),
+            child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: const EdgeInsets.all(20),
+              children: [
+                // Balance Card
+                _buildBalanceCard(user.walletBalance, user.escrowBalance, user.pendingWithdrawals),
+                const SizedBox(height: 16),
 
-              // Quick Actions
-              Row(
-                children: [
-                  Expanded(
-                    child: _buildActionButton(
-                      'Bakiye Yükle',
-                      Icons.add_circle_rounded,
-                      AppTheme.accentGreen,
-                      () => _showDepositDialog(),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: _buildActionButton(
-                      'Çekim Talebi',
-                      Icons.arrow_circle_down_rounded,
-                      AppTheme.accentPurple,
-                      () => _showWithdrawDialog(user.walletBalance),
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 24),
-
-              // Transactions
-              const Text(
-                'İşlem Geçmişi',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w700,
-                  color: AppTheme.textPrimary,
-                ),
-              ),
-              const SizedBox(height: 12),
-              transactionsAsync.when(
-                data: (transactions) {
-                  if (transactions.isEmpty) {
-                    return Container(
-                      padding: const EdgeInsets.all(24),
-                      decoration: AppTheme.glassDecoration(),
-                      child: const Center(
-                        child: Text(
-                          'Henüz işlem yok',
-                          style: TextStyle(color: AppTheme.textMuted),
-                        ),
+                // Quick Actions
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildActionButton(
+                        'Bakiye Yükle',
+                        Icons.add_circle_rounded,
+                        AppTheme.accentGreen,
+                        () => _showDepositDialog(),
                       ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _buildActionButton(
+                        'Çekim Talebi',
+                        Icons.arrow_circle_down_rounded,
+                        AppTheme.accentPurple,
+                        () => _showWithdrawDialog(user.walletBalance),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 24),
+
+                // Transactions
+                const Text(
+                  'İşlem Geçmişi',
+                  style: TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w700,
+                    color: AppTheme.textPrimary,
+                  ),
+                ),
+                const SizedBox(height: 12),
+                transactionsAsync.when(
+                  data: (transactions) {
+                    if (transactions.isEmpty) {
+                      return Container(
+                        padding: const EdgeInsets.all(24),
+                        decoration: AppTheme.glassDecoration(),
+                        child: const Center(
+                          child: Text(
+                            'Henüz işlem yok',
+                            style: TextStyle(color: AppTheme.textMuted),
+                          ),
+                        ),
+                      );
+                    }
+                    return Column(
+                      children: transactions
+                          .map((t) => _buildTransactionCard(t))
+                          .toList(),
                     );
-                  }
-                  return Column(
-                    children: transactions
-                        .map((t) => _buildTransactionCard(t))
-                        .toList(),
-                  );
-                },
-                loading: () =>
-                    const Center(child: CircularProgressIndicator()),
-                error: (e, _) => Text('Hata: $e'),
-              ),
-              const SizedBox(height: 80),
-            ],
+                  },
+                  loading: () =>
+                      const Center(child: CircularProgressIndicator()),
+                  error: (e, _) => Text('Hata: $e'),
+                ),
+                const SizedBox(height: 80),
+              ],
+            ),
           );
         },
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (e, _) => Center(child: Text('Hata: $e')),
       ),
     );
+  }
+
+  Future<void> _onRefresh(WidgetRef ref) async {
+    // 1) Trigger the Cloudflare worker to scan blockchain for pending deposits/withdrawals
+    try {
+      await http.get(Uri.parse('${AppConstants.workerBaseUrl}/api/process-chain'));
+    } catch (_) {
+      // Silently fail - the cron will catch up anyway
+    }
+    // 2) Refresh the user data stream
+    ref.read(currentUserProvider.notifier).refresh();
+    // 3) Invalidate transactions to force re-fetch
+    ref.invalidate(userTransactionsProvider);
+    // Small delay to let Firebase streams settle
+    await Future.delayed(const Duration(milliseconds: 500));
   }
 
   Widget _buildBalanceCard(double balance, double escrow, double pending) {

@@ -9,11 +9,24 @@ import '../widgets/listing_card.dart';
 import '../widgets/notifications_sheet.dart';
 import '../widgets/platform_filter_chip.dart';
 
-class HomeScreen extends ConsumerWidget {
+class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends ConsumerState<HomeScreen> {
+  Future<void> _onRefresh() async {
+    final selectedPlatform = ref.read(selectedPlatformFilterProvider);
+    ref.invalidate(filteredListingsProvider(selectedPlatform));
+    ref.invalidate(activeListingsProvider);
+    ref.read(currentUserProvider.notifier).refresh();
+    await Future.delayed(const Duration(milliseconds: 500));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final selectedPlatform = ref.watch(selectedPlatformFilterProvider);
     final listingsAsync = ref.watch(filteredListingsProvider(selectedPlatform));
     final user = FirebaseAuth.instance.currentUser;
@@ -21,8 +34,13 @@ class HomeScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.primaryDark,
-      body: CustomScrollView(
-        slivers: [
+      body: RefreshIndicator(
+        color: AppTheme.accentTeal,
+        backgroundColor: AppTheme.surfaceDark,
+        onRefresh: _onRefresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           // Premium Header
           SliverToBoxAdapter(
             child: Container(
@@ -157,7 +175,7 @@ class HomeScreen extends ConsumerWidget {
 
           // Platform Filters
           SliverToBoxAdapter(
-            child: _buildFilters(ref, selectedPlatform),
+            child: _buildFilters(selectedPlatform),
           ),
           // Section Title
           SliverToBoxAdapter(
@@ -238,13 +256,14 @@ class HomeScreen extends ConsumerWidget {
               ),
             ),
           ),
-          const SliverToBoxAdapter(child: SizedBox(height: 100)),
-        ],
+            const SliverToBoxAdapter(child: SizedBox(height: 100)),
+          ],
+        ),
       ),
     );
   }
 
-  Widget _buildFilters(WidgetRef ref, ReviewPlatform? selected) {
+  Widget _buildFilters(ReviewPlatform? selected) {
     final allowedPlatforms = ref.watch(allowedPlatformsProvider);
 
     // İzin verilen platform listesi boşsa veya uygulamada tamamen hata çıkarsa güvenliği sağla
@@ -347,3 +366,4 @@ class HomeScreen extends ConsumerWidget {
     );
   }
 }
+

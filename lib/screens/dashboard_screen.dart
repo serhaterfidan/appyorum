@@ -8,11 +8,24 @@ import 'package:go_router/go_router.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import '../widgets/user_quick_stats_bar.dart';
 
-class DashboardScreen extends ConsumerWidget {
+class DashboardScreen extends ConsumerStatefulWidget {
   const DashboardScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<DashboardScreen> createState() => _DashboardScreenState();
+}
+
+class _DashboardScreenState extends ConsumerState<DashboardScreen> {
+  Future<void> _onRefresh() async {
+    ref.invalidate(myListingsProvider);
+    ref.invalidate(myReviewsProvider);
+    ref.invalidate(pendingApprovalsProvider);
+    ref.read(currentUserProvider.notifier).refresh();
+    await Future.delayed(const Duration(milliseconds: 500));
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final userAsync = ref.watch(currentUserProvider);
     final myListingsAsync = ref.watch(myListingsProvider);
     final myReviewsAsync = ref.watch(myReviewsProvider);
@@ -20,8 +33,13 @@ class DashboardScreen extends ConsumerWidget {
 
     return Scaffold(
       backgroundColor: AppTheme.primaryDark,
-      body: CustomScrollView(
-        slivers: [
+      body: RefreshIndicator(
+        color: AppTheme.accentTeal,
+        backgroundColor: AppTheme.surfaceDark,
+        onRefresh: _onRefresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
           SliverAppBar(
             floating: true,
             snap: true,
@@ -47,7 +65,7 @@ class DashboardScreen extends ConsumerWidget {
                 ),
                 child: IconButton(
                   icon: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 20),
-                  onPressed: () => _signOut(context, ref),
+                  onPressed: () => _signOut(context),
                 ),
               ),
             ],
@@ -229,6 +247,7 @@ class DashboardScreen extends ConsumerWidget {
           ),
         ],
       ),
+      ),
     );
   }
 
@@ -348,7 +367,7 @@ class DashboardScreen extends ConsumerWidget {
     );
   }
 
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
+  Future<void> _signOut(BuildContext context) async {
     showDialog(
       context: context,
       builder: (ctx) => Dialog(
