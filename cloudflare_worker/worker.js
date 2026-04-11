@@ -280,7 +280,7 @@ async function processPendingDeposits(env) {
   const MASTER_WALLET = env.MASTER_WALLET;
   const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
-  const BSC_RPC = 'https://bsc-dataseed.binance.org/';
+  const BSC_RPC = 'https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3';
   
   const intentsUrl = `${env.FIREBASE_DB_URL}/deposit_intents.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
   const intentsResponse = await fetch(intentsUrl);
@@ -311,15 +311,16 @@ async function processPendingDeposits(env) {
 
   if (Object.keys(intentsData).length === 0) return `Temizlenen eski kayıt: ${expiredCount}. Taranacak yeni işlem yok.`;
 
-  // BSC RPC ile son ~1 saatteki USDT transferlerini tara (1200 blok ≈ 1 saat)
+  // BSC RPC ile son ~1.5 saatteki USDT transferlerini tara (BSC ~2.3 blok/sn, 10000 blok ≈ 1.2 saat)
   const blockRes = await fetch(BSC_RPC, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ jsonrpc: '2.0', method: 'eth_blockNumber', params: [], id: 1 }),
   });
   const blockData = await blockRes.json();
+  if (!blockData.result) return "RPC blok numarasi alinamadi: " + JSON.stringify(blockData);
   const currentBlock = parseInt(blockData.result, 16);
-  const fromBlock = '0x' + (currentBlock - 1200).toString(16);
+  const fromBlock = '0x' + (currentBlock - 10000).toString(16);
 
   const toAddressPadded = '0x000000000000000000000000' + MASTER_WALLET.slice(2).toLowerCase();
 
@@ -340,6 +341,7 @@ async function processPendingDeposits(env) {
   });
   const logsData = await logsRes.json();
 
+  if (logsData.error) return "RPC hata: " + JSON.stringify(logsData.error);
   if (!logsData.result || logsData.result.length === 0) return "Zincirde yeni transfer yok.";
 
   let matchedCount = 0;
@@ -396,7 +398,7 @@ async function completeDeposit(env, intentId, intentData, txHash) {
 async function processPendingWithdrawals(env) {
   const USDT_CONTRACT = '0x55d398326f99059ff775485246999027b3197955';
   const TRANSFER_TOPIC = '0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef';
-  const BSC_RPC = 'https://bsc-dataseed.binance.org/';
+  const BSC_RPC = 'https://bsc-mainnet.nodereal.io/v1/64a9df0874fb4a93b9d0a3849de012d3';
   const usdToTryRate = 32.5;
 
   const requestsUrl = `${env.FIREBASE_DB_URL}/withdraw_requests.json?orderBy="status"&equalTo="pending"&auth=${env.FIREBASE_SECRET}`;
@@ -413,7 +415,7 @@ async function processPendingWithdrawals(env) {
   });
   const blockData = await blockRes.json();
   const currentBlock = parseInt(blockData.result, 16);
-  const fromBlock = '0x' + (currentBlock - 1200).toString(16);
+  const fromBlock = '0x' + (currentBlock - 10000).toString(16);
 
   let matchedCount = 0;
   for (const [reqId, request] of Object.entries(requestsData)) {
