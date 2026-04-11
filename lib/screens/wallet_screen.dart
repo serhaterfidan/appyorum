@@ -379,9 +379,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
     final color = isCancelled
         ? AppTheme.accentRed
-        : (isPending
-            ? AppTheme.accentOrange
-            : (isIncome ? AppTheme.accentGreen : AppTheme.textPrimary));
+        : (!isIncome
+            ? AppTheme.accentPurple
+            : (isPending ? AppTheme.accentOrange : AppTheme.accentGreen));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
