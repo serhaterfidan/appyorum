@@ -22,6 +22,7 @@ class WalletScreen extends ConsumerStatefulWidget {
 
 class _WalletScreenState extends ConsumerState<WalletScreen> {
   final _amountController = TextEditingController();
+  final Set<String> _notifiedTxIds = {};
 
   @override
   void dispose() {
@@ -31,6 +32,53 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Canlı İşlem Durumu Taraması (Toast Bildirimi İçin)
+    ref.listen<AsyncValue<List<WalletTransaction>>>(userTransactionsProvider, (previous, next) {
+      if (previous != null && previous.hasValue && next.hasValue && mounted) {
+        final prevList = previous.value!;
+        final nextList = next.value!;
+
+        for (final nextTx in nextList) {
+          final descLower = (nextTx.description ?? '').toLowerCase();
+          final isNowCompleted = descLower.contains('tamamlandı');
+
+          if (isNowCompleted && !_notifiedTxIds.contains(nextTx.id)) {
+            final prevTx = prevList.where((t) => t.id == nextTx.id).firstOrNull;
+            if (prevTx != null) {
+              final prevDescLower = (prevTx.description ?? '').toLowerCase();
+              final wasPending = prevDescLower.contains('bekliyor') || prevDescLower.contains('alındı');
+
+              if (wasPending) {
+                _notifiedTxIds.add(nextTx.id);
+                // Başarı Toast/Snackbar Bildirimi
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Row(
+                      children: [
+                        const Icon(Icons.check_circle_rounded, color: Colors.white),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Text(
+                            'İşlem Onaylandı: ₺${nextTx.amount.toStringAsFixed(2)}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ),
+                      ],
+                    ),
+                    backgroundColor: AppTheme.accentGreen,
+                    behavior: SnackBarBehavior.floating,
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    margin: const EdgeInsets.all(16),
+                    duration: const Duration(seconds: 4),
+                  ),
+                );
+              }
+            }
+          }
+        }
+      }
+    });
+
     final userAsync = ref.watch(currentUserProvider);
     final transactionsAsync = ref.watch(userTransactionsProvider);
 

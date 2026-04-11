@@ -455,6 +455,7 @@ async function processPendingWithdrawals(env) {
   for (const [reqId, request] of Object.entries(requestsData)) {
     if (!request.address || !request.amount) continue;
 
+    const fromAddressPadded = '0x000000000000000000000000' + env.MASTER_WALLET.slice(2).toLowerCase();
     const toAddressPadded = '0x000000000000000000000000' + request.address.slice(2).toLowerCase();
 
     const logsRes = await fetch(BSC_RPC, {
@@ -467,7 +468,7 @@ async function processPendingWithdrawals(env) {
           fromBlock: fromBlock,
           toBlock: 'latest',
           address: USDT_CONTRACT,
-          topics: [TRANSFER_TOPIC, null, toAddressPadded],
+          topics: [TRANSFER_TOPIC, fromAddressPadded, toAddressPadded], // Secure: Strict Sender && strict Receiver checks
         }],
         id: 1,
       }),
