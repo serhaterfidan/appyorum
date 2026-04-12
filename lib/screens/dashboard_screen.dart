@@ -564,10 +564,57 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           review.status.displayName,
           style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.w500),
         ),
-        trailing: const Icon(Icons.arrow_forward_rounded,
-            color: AppTheme.textMuted, size: 18),
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (review.status != ReviewStatus.approved)
+              IconButton(
+                icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.accentRed, size: 20),
+                onPressed: () => _deleteReview(context, review),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+              ),
+            if (review.status != ReviewStatus.approved)
+              const SizedBox(width: 8),
+            const Icon(Icons.arrow_forward_rounded,
+                color: AppTheme.textMuted, size: 18),
+          ],
+        ),
         onTap: () => context.push('/listing/${review.listingId}'),
       ),
     );
+  }
+
+  Future<void> _deleteReview(BuildContext context, ReviewModel review) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppTheme.surfaceDark,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Görevi Sil', style: TextStyle(color: Colors.white)),
+        content: const Text('Bu görevi listenizden tamamen kaldırmak istediğinize emin misiniz?', style: TextStyle(color: AppTheme.textMuted)),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('İptal', style: TextStyle(color: AppTheme.textSecondary)),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
+            child: const Text('Sil', style: TextStyle(color: Colors.white)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirm != true) return;
+
+    try {
+      await ref.read(databaseServiceProvider).deleteReview(review.id);
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+      }
+    }
   }
 }

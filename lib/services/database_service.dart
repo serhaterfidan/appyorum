@@ -406,6 +406,10 @@ class DatabaseService {
     );
   }
 
+  Future<void> deleteReview(String reviewId) async {
+    await _db.ref().child(AppConstants.reviewsCollection).child(reviewId).remove();
+  }
+
   Future<bool> hasReviewedListing(String reviewerId, String listingId) async {
     final snapshot = await _db
         .ref()
