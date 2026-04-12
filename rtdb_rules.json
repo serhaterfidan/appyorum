@@ -3,10 +3,8 @@
     "users": {
         "$uid": {
           ".read": "auth != null",
-          // Only allow writing specific non-financial fields like 'displayName' and 'bio' from client.
-          // Block writes to 'walletBalance', 'escrowBalance' unless the new data doesn't modify these fields,
-          // OR this logic is handled by a secure server environment using FIREBASE_SECRET / Service Account
-          ".write": "auth != null && auth.uid == $uid && (!newData.hasChildren(['walletBalance', 'escrowBalance']) || (newData.child('walletBalance').val() == data.child('walletBalance').val() && newData.child('escrowBalance').val() == data.child('escrowBalance').val()))"
+          // MVP için client'ın bakiyeyi güncellemesine izin veriyoruz 
+          ".write": "auth != null && auth.uid == $uid"
         }
     },
     // Prevent clients from directly writing to financial nodes
