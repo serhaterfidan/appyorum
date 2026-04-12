@@ -1,11 +1,11 @@
 {
-    "name": "appyorum",
-    "short_name": "appyorum",
+    "name": "AppYorum",
+    "short_name": "AppYorum",
     "start_url": ".",
     "display": "standalone",
     "background_color": "#0175C2",
     "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "description": "İlan ver, yorumla, para kazan! Uygulamaları değerlendir, yorum yap ve kazanmaya başla.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

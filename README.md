@@ -1,16 +1,17 @@
-# appyorum
+# AppYorum
 
-A new Flutter project.
+İlan ver, yorumla, para kazan! Uygulamaları değerlendir, yorum yap ve kazanmaya başla.
 
-## Getting Started
+## Özellikler
 
-This project is a starting point for a Flutter application.
+- 📱 Uygulama ilanları oluştur ve paylaş
+- ⭐ Uygulamaları değerlendir ve yorum yap
+- 💰 Yorumlarınla para kazan
+- 💳 USDT ile güvenli ödeme al
 
-A few resources to get you started if this is your first Flutter project:
+## Teknolojiler
 
-- [Lab: Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Cookbook: Useful Flutter samples](https://docs.flutter.dev/cookbook)
-
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+- Flutter & Dart
+- Firebase (Auth, Realtime Database)
+- Cloudflare Workers
+- BSC (Binance Smart Chain) USDT
