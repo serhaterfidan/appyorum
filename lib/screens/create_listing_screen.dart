@@ -224,8 +224,8 @@ class _CreateListingScreenState extends ConsumerState<CreateListingScreen> {
                     onChanged: (_) => setState(() {}),
                     validator: (v) {
                       final price = double.tryParse(v ?? '') ?? 0;
-                      if (price < 5) return 'Min ₺5';
-                      if (price > 500) return 'Max ₺500';
+                      if (price < AppConstants.minReviewPrice) return 'Min ₺${AppConstants.minReviewPrice.toInt()}';
+                      if (price > AppConstants.maxReviewPrice) return 'Max ₺${AppConstants.maxReviewPrice.toInt()}';
                       return null;
                     },
                   ),

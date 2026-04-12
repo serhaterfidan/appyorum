@@ -27,7 +27,7 @@ class AppConstants {
   static const int reviewDeadlineHours = 48;
   
   // Min/Max values  
-  static const double minReviewPrice = 5.0;
+  static const double minReviewPrice = 10.0;
   static const double maxReviewPrice = 500.0;
   static const int minStarRating = 4;
   static const int maxReviewCount = 100;
