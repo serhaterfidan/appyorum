@@ -34,7 +34,7 @@
       ".read": "auth != null",
       ".indexOn": ["status", "ownerId", "platform"],
       "$listingId": {
-        ".write": "auth != null && (auth.uid == $listingId || data.child('ownerId').val() == auth.uid) && (newData.child('completedReviews').val() == data.child('completedReviews').val())"
+        ".write": "auth != null && ( (!data.exists() && newData.child('ownerId').val() == auth.uid) || (data.exists() && data.child('ownerId').val() == auth.uid && newData.child('completedReviews').val() == data.child('completedReviews').val()) )"
       }
     },
     "reviews": {
