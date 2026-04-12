@@ -3,14 +3,11 @@
     "users": {
         "$uid": {
           ".read": "auth != null",
-          // MVP için client'ın bakiyeyi güncellemesine izin veriyoruz 
           ".write": "auth != null && auth.uid == $uid"
         }
     },
-    // Prevent clients from directly writing to financial nodes
     "withdraw_requests": {
       ".read": "auth != null",
-      // Only Server (Cloudflare Worker) can write here.
       ".write": false,
       ".indexOn": ["status"]
     },
@@ -43,9 +40,11 @@
       }
     },
     "notifications": {
-      ".indexOn": ["userId"],
       ".read": "auth != null",
-      ".write": "auth != null"
+      ".indexOn": ["userId"],
+      "$notifId": {
+        ".write": "auth != null"
+      }
     }
   }
 }
