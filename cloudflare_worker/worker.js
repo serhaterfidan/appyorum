@@ -61,6 +61,11 @@ export default {
         return await handleApproveReview(request, env, headers);
       }
 
+      // Endpoint 5: Reject Review (Secure)
+      if (request.method === "POST" && url.pathname.endsWith("/reject-review")) {
+        return await handleRejectReview(request, env, headers);
+      }
+
       // Fallback: If it's not an API request, serve the static Flutter Web app!
       return env.ASSETS.fetch(request);
     } catch (error) {
@@ -266,6 +271,14 @@ async function handleApproveReview(request, env, headers) {
     headers: { "Content-Type": "application/json" }
   });
 
+  // 4.5 Reviewer'ın Trust Score'unu artır (+2)
+  const currentTrust = reviewer.trustScore || 0;
+  await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({ trustScore: currentTrust + 2 }),
+    headers: { "Content-Type": "application/json" }
+  });
+
   // 5. Review statüsünü güncelle
   await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
     method: "PATCH",
@@ -304,6 +317,69 @@ async function handleApproveReview(request, env, headers) {
       createdAt: Date.now()
     }),
     headers: { "Content-Type": "application/json" }
+  });
+
+  return new Response(JSON.stringify({ success: true }), { headers });
+}
+
+async function handleRejectReview(request, env, headers) {
+  const uid = await verifyAuthToken(request, env);
+  const { reviewId, reason } = await request.json();
+
+  if (!reviewId || !reason) {
+    return new Response(JSON.stringify({ error: "Eksik parametre" }), { status: 400, headers });
+  }
+
+  // 1. Review'u çek
+  const reviewRes = await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`);
+  const review = await reviewRes.json();
+  if (!review || (review.status !== "submitted" && review.status !== "pending")) {
+    throw new Error("Geçersiz veya daha önce işlenmiş yorum");
+  }
+
+  // 2. Listing'i çek ve sahibini doğrula
+  const listingRes = await fetch(`${env.FIREBASE_DB_URL}/listings/${review.listingId}.json?auth=${env.FIREBASE_SECRET}`);
+  const listing = await listingRes.json();
+  if (!listing || listing.ownerId !== uid) {
+    throw new Error("Bu işlemi yapmak için yetkiniz yok");
+  }
+
+  // 3. Review statüsünü güncelle
+  await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status: "rejected",
+      rejectionReason: reason,
+      reviewedAt: Date.now(),
+    }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+  // 4. Reviewer'ın Trust Score'unu düşür (-5)
+  const reviewerRes = await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`);
+  const reviewer = await reviewerRes.json();
+  const currentTrust = reviewer.trustScore || 0;
+  await fetch(`${env.FIREBASE_DB_URL}/users/${review.reviewerId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PATCH",
+    body: JSON.stringify({ trustScore: currentTrust - 5 }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+  // 5. Reviewer'a bildirim gönder
+  const notifId = "notif_rej_" + Date.now();
+  await fetch(`${env.FIREBASE_DB_URL}/notifications/${notifId}.json?auth=${env.FIREBASE_SECRET}`, {
+    method: "PUT",
+    body: JSON.stringify({
+      id: notifId,
+      userId: review.reviewerId,
+      title: "Kanıt Reddedildi",
+      message: `Gönderdiğiniz görev kanıtı reddedildi. Sebep: ${reason}`,
+      type: "reviewRejected",
+      relatedId: review.listingId,
+      isRead: false,
+      createdAt: Date.now(),
+    }),
+    headers: { "Content-Type": "application/json" },
   });
 
   return new Response(JSON.stringify({ success: true }), { headers });

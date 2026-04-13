@@ -391,19 +391,30 @@ class DatabaseService {
   }
 
   Future<void> rejectReview(ReviewModel review, String reason) async {
-    await _db.ref().child(AppConstants.reviewsCollection).child(review.id).update({
-      'status': ReviewStatus.rejected.name,
-      'rejectionReason': reason,
-      'reviewedAt': DateTime.now().millisecondsSinceEpoch,
-    });
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception("Oturum bulunamadı");
 
-    await sendNotification(
-      userId: review.reviewerId,
-      title: 'Kanıt Reddedildi',
-      message: 'Gönderdiğiniz görev kanıtı reddedildi. Sebep: $reason',
-      type: NotificationType.reviewRejected,
-      relatedId: review.listingId,
-    );
+    final idToken = await user.getIdToken();
+    try {
+      final response = await http.post(
+        Uri.parse('${AppConstants.workerBaseUrl}/api/reject-review'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        body: jsonEncode({
+          'reviewId': review.id,
+          'reason': reason,
+        }),
+      );
+
+      final respData = jsonDecode(response.body);
+      if (response.statusCode != 200 || respData['success'] != true) {
+        throw Exception(respData['error'] ?? 'Bilinmeyen sunucu hatası');
+      }
+    } catch (e) {
+      throw Exception('Görev reddedilemedi: $e');
+    }
   }
 
   Future<void> deleteReview(String reviewId) async {

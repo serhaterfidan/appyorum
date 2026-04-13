@@ -1076,16 +1076,6 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           .read(databaseServiceProvider)
           .approveReview(review);
 
-      // Update trust score
-      await ref
-          .read(databaseServiceProvider)
-          .updateTrustScore(review.reviewerId, 2);
-
-      // Increment completed reviews
-      await ref
-          .read(databaseServiceProvider)
-          .incrementCompletedReviews(review.reviewerId);
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(content: Text('Review onaylandı! ✅')),
@@ -1121,19 +1111,24 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
           ElevatedButton(
             onPressed: () async {
               if (reasonController.text.isNotEmpty) {
-                await ref
-                    .read(databaseServiceProvider)
-                    .rejectReview(review, reasonController.text);
+                try {
+                  await ref
+                      .read(databaseServiceProvider)
+                      .rejectReview(review, reasonController.text);
 
-                await ref
-                    .read(databaseServiceProvider)
-                    .updateTrustScore(review.reviewerId, -5);
-
-                if (ctx.mounted) Navigator.pop(ctx);
-                if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Review reddedildi')),
-                  );
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(content: Text('Review reddedildi')),
+                    );
+                  }
+                } catch (e) {
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Hata: $e')),
+                    );
+                  }
                 }
               }
             },
