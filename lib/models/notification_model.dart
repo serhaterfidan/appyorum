@@ -5,6 +5,8 @@ enum NotificationType {
   reviewApproved,  // "Yorumun onaylandı" (for Reviewer)
   reviewRejected,  // "Yorumun reddedildi" (for Reviewer)
   listingCancelled, // "İlan iptal edildi" (for pending Reviewers)
+  reviewExpired,   // "Görev süresi doldu" (for Reviewer - auto cleanup)
+  deadlineReminder, // "Görev süreniz azalıyor" (for Reviewer - 6h before)
   systemMessage,   // "Sistem uyarısı"
 }
 

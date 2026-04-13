@@ -40,7 +40,9 @@ export default {
       if (request.method === "GET" && url.pathname.includes("/process-chain")) {
         const depResult = await processPendingDeposits(env);
         const withResult = await processPendingWithdrawals(env);
-        return new Response(JSON.stringify({ status: 'success', depositData: depResult, withdrawData: withResult }), { headers });
+        const cleanupResult = await cleanupExpiredReviews(env);
+        const reminderResult = await sendDeadlineReminders(env);
+        return new Response(JSON.stringify({ status: 'success', depositData: depResult, withdrawData: withResult, cleanupData: cleanupResult, reminderData: reminderResult }), { headers });
       }
 
       // Endpoint 2: USDT/TRY Live Rate
@@ -83,6 +85,8 @@ export default {
         }
         await processPendingDeposits(env);
         await processPendingWithdrawals(env);
+        await cleanupExpiredReviews(env);
+        await sendDeadlineReminders(env);
       } catch (err) {
         console.error("Cron Hatasi:", err.message);
       }
@@ -216,7 +220,7 @@ async function handleApproveReview(request, env, headers) {
   // 1. Review'u çek
   const reviewRes = await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`);
   const review = await reviewRes.json();
-  if (!review || review.status !== "pending") {
+  if (!review || (review.status !== "pending" && review.status !== "submitted")) {
     throw new Error("Geçersiz veya daha önce onaylanmış yorum");
   }
 
@@ -303,6 +307,113 @@ async function handleApproveReview(request, env, headers) {
   });
 
   return new Response(JSON.stringify({ success: true }), { headers });
+}
+
+// ------ SÜRESİ DOLAN REVIEW TEMİZLİĞİ ------
+
+async function cleanupExpiredReviews(env) {
+  // Tüm review'ları çek
+  const reviewsUrl = `${env.FIREBASE_DB_URL}/reviews.json?auth=${env.FIREBASE_SECRET}`;
+  const res = await fetch(reviewsUrl);
+  const reviews = await res.json();
+
+  if (!reviews || typeof reviews !== 'object') return 'Temizlenecek review yok.';
+
+  const now = Date.now();
+  let expiredCount = 0;
+
+  for (const [reviewId, review] of Object.entries(reviews)) {
+    // Sadece pending (kanıt yüklenmemiş) review'ları kontrol et
+    if (review.status !== 'pending') continue;
+
+    const deadline = review.deadline || 0;
+    if (deadline > 0 && now > deadline) {
+      // 1. Süresi dolmuş review'ı sil (kontenjan otomatik açılır)
+      await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: 'DELETE',
+      });
+
+      // 2. Reviewer'a bildirim gönder
+      const notifId = 'notif_exp_' + Date.now() + '_' + expiredCount;
+      await fetch(`${env.FIREBASE_DB_URL}/notifications/${notifId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          id: notifId,
+          userId: review.reviewerId,
+          title: 'Görev Süresi Doldu ⏰',
+          message: 'Kabul ettiğiniz görevin 48 saatlik süresi doldu ve görev iptal edildi. Lütfen bir sonraki görevlerinizi zamanında tamamlayın.',
+          type: 'reviewExpired',
+          relatedId: review.listingId,
+          isRead: false,
+          createdAt: Date.now(),
+        }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      expiredCount++;
+      console.log(`Expired review silindi: ${reviewId} (reviewer: ${review.reviewerId})`);
+    }
+  }
+
+  return `Temizlenen süresi dolmuş görev: ${expiredCount}`;
+}
+
+// ------ DEADLINE HATIRLATMA BİLDİRİMİ ------
+
+async function sendDeadlineReminders(env) {
+  const reviewsUrl = `${env.FIREBASE_DB_URL}/reviews.json?auth=${env.FIREBASE_SECRET}`;
+  const res = await fetch(reviewsUrl);
+  const reviews = await res.json();
+
+  if (!reviews || typeof reviews !== 'object') return 'Hatırlatılacak review yok.';
+
+  const now = Date.now();
+  const SIX_HOURS_MS = 6 * 60 * 60 * 1000;
+  let reminderCount = 0;
+
+  for (const [reviewId, review] of Object.entries(reviews)) {
+    // Sadece pending review'lar ve daha önce hatırlatma gönderilmemişler
+    if (review.status !== 'pending') continue;
+    if (review.reminderSent) continue;
+
+    const deadline = review.deadline || 0;
+    if (deadline <= 0) continue;
+
+    const timeLeft = deadline - now;
+
+    // Deadline'a 6 saat veya daha az kaldıysa hatırlat
+    if (timeLeft > 0 && timeLeft <= SIX_HOURS_MS) {
+      const hoursLeft = Math.ceil(timeLeft / (60 * 60 * 1000));
+
+      // 1. Hatırlatma bildirimini gönder
+      const notifId = 'notif_rem_' + Date.now() + '_' + reminderCount;
+      await fetch(`${env.FIREBASE_DB_URL}/notifications/${notifId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: 'PUT',
+        body: JSON.stringify({
+          id: notifId,
+          userId: review.reviewerId,
+          title: 'Görev Süreniz Azalıyor ⚠️',
+          message: `Kabul ettiğiniz görevin tamamlanması için yaklaşık ${hoursLeft} saat kaldı. Ekran görüntüsünü yükleyerek görevinizi tamamlayın!`,
+          type: 'deadlineReminder',
+          relatedId: review.listingId,
+          isRead: false,
+          createdAt: Date.now(),
+        }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      // 2. Review'a reminderSent flag'ini ekle (tekrar göndermesin)
+      await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ reminderSent: true }),
+        headers: { 'Content-Type': 'application/json' },
+      });
+
+      reminderCount++;
+    }
+  }
+
+  return `Gönderilen hatırlatma: ${reminderCount}`;
 }
 
 // ------ MEVCUT (ESKİ) DEPOSIT MANTIĞI ------
