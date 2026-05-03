@@ -1,4 +1,3 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -7,6 +6,7 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../core/theme/app_theme.dart';
 import '../models/listing_model.dart';
+import '../models/notification_model.dart';
 import '../models/review_model.dart';
 import '../providers/providers.dart';
 import 'package:intl/intl.dart';
@@ -21,13 +21,11 @@ class ListingDetailScreen extends ConsumerStatefulWidget {
 }
 
 class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
-  final _profileNameController = TextEditingController();
   bool _isAccepting = false;
   bool _isSubmitting = false;
 
   @override
   void dispose() {
-    _profileNameController.dispose();
     super.dispose();
   }
 
@@ -37,7 +35,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     final listingAsync = ref.watch(listingDetailProvider(widget.listingId));
     final reviewsAsync = ref.watch(listingReviewsProvider(widget.listingId));
 
-    debugPrint('listingAsync: hasValue=${listingAsync.hasValue}, isLoading=${listingAsync.isLoading}, hasError=${listingAsync.hasError}');
+    debugPrint(
+        'listingAsync: hasValue=${listingAsync.hasValue}, isLoading=${listingAsync.isLoading}, hasError=${listingAsync.hasError}');
 
     return Scaffold(
       backgroundColor: AppTheme.primaryDark,
@@ -64,12 +63,18 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         data: (listing) {
           if (listing == null) {
             return const Center(
-              child: Text('İlan bulunamadı', style: TextStyle(color: AppTheme.textSecondary)),
+              child: Text('İlan bulunamadı',
+                  style: TextStyle(color: AppTheme.textSecondary)),
             );
           }
           return _buildContent(listing, reviewsAsync);
         },
-        loading: () => const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 16), Text('İlan detayları yükleniyor...')])),
+        loading: () => const Center(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+          CircularProgressIndicator(),
+          SizedBox(height: 16),
+          Text('İlan detayları yükleniyor...')
+        ])),
         error: (e, stack) => Center(child: Text('Hata: $e')),
       ),
     );
@@ -98,9 +103,11 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         ],
 
         // Action Button (if not owner and listing is active)
-        if (!isOwner && listing.status == ListingStatus.active && listing.remainingReviews > 0)
+        if (!isOwner &&
+            listing.status == ListingStatus.active &&
+            listing.remainingReviews > 0)
           _buildAcceptButton(listing),
-        
+
         // Cancel Listing Button for Owner
         if (isOwner && listing.status == ListingStatus.active)
           _buildOwnerCancelButton(context, listing),
@@ -138,7 +145,12 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                   .toList(),
             );
           },
-          loading: () => const Center(child: Column(mainAxisSize: MainAxisSize.min, children: [CircularProgressIndicator(), SizedBox(height: 16), Text('Yorumlar yükleniyor...')])),
+          loading: () => const Center(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            CircularProgressIndicator(),
+            SizedBox(height: 16),
+            Text('Yorumlar yükleniyor...')
+          ])),
           error: (e, _) => Text('Hata: $e'),
         ),
         const SizedBox(height: 40),
@@ -216,7 +228,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                     ? CachedNetworkImageProvider(listing.ownerPhotoUrl!)
                     : null,
                 child: listing.ownerPhotoUrl == null
-                    ? const Icon(Icons.person, size: 14, color: AppTheme.textMuted)
+                    ? const Icon(Icons.person,
+                        size: 14, color: AppTheme.textMuted)
                     : null,
               ),
               const SizedBox(width: 8),
@@ -340,12 +353,12 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         children: [
           Row(
             children: [
-              _buildStatItem('Yorum Başı', '₺${listing.pricePerReview.toStringAsFixed(0)}',
+              _buildStatItem(
+                  'Yorum Başı',
+                  '₺${listing.pricePerReview.toStringAsFixed(0)}',
                   AppTheme.accentTeal),
               _buildStatItem(
-                  'Min Yıldız',
-                  '${listing.minStars} ⭐',
-                  AppTheme.accentOrange),
+                  'Min Yıldız', '${listing.minStars} ⭐', AppTheme.accentOrange),
               _buildStatItem(
                   'Kalan',
                   '${listing.remainingReviews}/${listing.requestedReviews}',
@@ -459,7 +472,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         boxShadow: AppTheme.glowShadow,
       ),
       child: ElevatedButton(
-        onPressed: () => _showAcceptDialog(listing),
+        onPressed: _isAccepting ? null : () => _joinWithScreenshot(listing),
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,
           shadowColor: Colors.transparent,
@@ -468,14 +481,20 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            const Icon(Icons.check_circle_rounded, color: Colors.white),
+            const Icon(Icons.upload_rounded, color: Colors.white),
             const SizedBox(width: 8),
-            Text(
-              'Review Yap — ₺${listing.pricePerReview.toStringAsFixed(0)} kazan',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w600,
-                color: Colors.white,
+            Flexible(
+              child: Text(
+                _isAccepting
+                    ? 'Ekran görüntüsü yükleniyor...'
+                    : 'Ekran Görüntüsüyle Katıl — ₺${listing.pricePerReview.toStringAsFixed(0)} kazan',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],
@@ -505,128 +524,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     }
   }
 
-  void _showAcceptDialog(ListingModel listing) {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null && user.displayName != null && _profileNameController.text.isEmpty) {
-      _profileNameController.text = user.displayName!;
-    }
-
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: AppTheme.surfaceDark,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (ctx) => Padding(
-        padding: EdgeInsets.fromLTRB(
-          20,
-          20,
-          20,
-          MediaQuery.of(ctx).viewInsets.bottom + 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 40,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Text(
-              'Review Görevini Kabul Et',
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.w700,
-                color: AppTheme.textPrimary,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              '${listing.platform.displayName} üzerindeki profil adınızı girin.',
-              style: const TextStyle(
-                color: AppTheme.textSecondary,
-                fontSize: 14,
-              ),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: _profileNameController,
-              readOnly: true,
-              decoration: InputDecoration(
-                labelText: 'Platform Profil Adı',
-                prefixIcon: const Icon(Icons.badge_rounded, size: 20),
-                filled: true,
-                fillColor: AppTheme.surfaceDark,
-              ),
-            ),
-            const SizedBox(height: 16),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: AppTheme.accentOrange.withOpacity(0.1),
-                borderRadius: BorderRadius.circular(10),
-                border:
-                    Border.all(color: AppTheme.accentOrange.withOpacity(0.2)),
-              ),
-              child: const Row(
-                children: [
-                  Icon(Icons.info_outline,
-                      color: AppTheme.accentOrange, size: 18),
-                  SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      '48 saat içinde review\'ı tamamlayıp ekran görüntüsü göndermeniz gerekir.',
-                      style: TextStyle(
-                        color: AppTheme.accentOrange,
-                        fontSize: 12,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 20),
-            SizedBox(
-              width: double.infinity,
-              height: 48,
-              child: ElevatedButton(
-                onPressed: _isAccepting
-                    ? null
-                    : () => _acceptTask(listing, ctx),
-                child: _isAccepting
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: Colors.white,
-                        ),
-                      )
-                    : const Text('Kabul Et'),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Future<void> _acceptTask(ListingModel listing, BuildContext ctx) async {
-    if (_profileNameController.text.trim().isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Profil adı gerekli')),
-      );
-      return;
-    }
-
+  Future<void> _joinWithScreenshot(ListingModel listing) async {
     setState(() => _isAccepting = true);
 
     try {
@@ -648,28 +546,60 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         return;
       }
 
+      final storageService = ref.read(storageServiceProvider);
+      final file = await storageService.pickImage();
+      if (file == null) return;
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Ekran görüntüsü yükleniyor...')),
+        );
+      }
+
+      final now = DateTime.now();
+      final screenshotUrl = await storageService.uploadScreenshot(
+        '${widget.listingId}_${user.uid}_${now.millisecondsSinceEpoch}',
+        file,
+      );
+      final reviewerName =
+          userModel?.displayName ?? user.displayName ?? 'Kullanıcı';
       final review = ReviewModel(
         id: '',
         listingId: widget.listingId,
         reviewerId: user.uid,
-        reviewerName: userModel?.displayName ?? user.displayName ?? 'Kullanıcı',
+        reviewerName: reviewerName,
         reviewerPhotoUrl: userModel?.photoUrl ?? user.photoURL,
         listingOwnerId: listing.ownerId,
-        platformProfileName: _profileNameController.text.trim(),
-        createdAt: DateTime.now(),
-        deadline: DateTime.now().add(const Duration(hours: 48)),
+        platformProfileName: reviewerName,
+        screenshotUrl: screenshotUrl,
+        status: ReviewStatus.submitted,
+        createdAt: now,
+        submittedAt: now,
+        deadline: now.add(const Duration(hours: 48)),
       );
 
       await ref.read(databaseServiceProvider).createReview(review);
+      await ref.read(databaseServiceProvider).sendNotification(
+            userId: listing.ownerId,
+            title: 'Yeni Kanıt Yüklendi!',
+            message:
+                '$reviewerName az önce ekran görüntüsüyle ilana katıldı, onayını bekliyor.',
+            type: NotificationType.reviewSubmitted,
+            relatedId: widget.listingId,
+          );
 
-      if (ctx.mounted) Navigator.pop(ctx);
+      ref.invalidate(listingReviewsProvider(widget.listingId));
+
       if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Görev kabul edildi! 48 saat içinde tamamlayın. ✅')),
+          const SnackBar(
+              content: Text('Ekran görüntüsüyle ilana dahil oldunuz! ✅')),
         );
       }
     } catch (e) {
       if (mounted) {
+        ScaffoldMessenger.of(context).clearSnackBars();
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(content: Text('Hata: $e')),
         );
@@ -696,7 +626,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                     ? CachedNetworkImageProvider(review.reviewerPhotoUrl!)
                     : null,
                 child: review.reviewerPhotoUrl == null
-                    ? const Icon(Icons.person, size: 16, color: AppTheme.textMuted)
+                    ? const Icon(Icons.person,
+                        size: 16, color: AppTheme.textMuted)
                     : null,
               ),
               const SizedBox(width: 10),
@@ -762,10 +693,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       ),
                     ),
                     const SizedBox(width: 12),
-                    Expanded(
+                    const Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
-                        children: const [
+                        children: [
                           Text(
                             'Ekran Görüntüsü',
                             style: TextStyle(
@@ -830,7 +761,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             ),
           ],
           // Upload button for reviewer
-          if (!isOwner && review.reviewerId == FirebaseAuth.instance.currentUser?.uid &&
+          if (!isOwner &&
+              review.reviewerId == FirebaseAuth.instance.currentUser?.uid &&
               review.status == ReviewStatus.pending) ...[
             const SizedBox(height: 12),
             SizedBox(
@@ -841,7 +773,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
                       decoration: BoxDecoration(
                         color: AppTheme.accentTeal.withOpacity(0.1),
                         borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: AppTheme.accentTeal.withOpacity(0.3)),
+                        border: Border.all(
+                            color: AppTheme.accentTeal.withOpacity(0.3)),
                       ),
                       child: const Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -905,7 +838,8 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
       ),
       child: Text(
         status.displayName,
-        style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+        style:
+            TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
   }
@@ -929,9 +863,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
       final url = await storageService.uploadScreenshot(review.id, file);
 
-      await ref
-          .read(databaseServiceProvider)
-          .submitReview(review, url);
+      await ref.read(databaseServiceProvider).submitReview(review, url);
 
       // Force refresh reviews list
       ref.invalidate(listingReviewsProvider(widget.listingId));
@@ -1013,19 +945,22 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         style: OutlinedButton.styleFrom(
           foregroundColor: AppTheme.accentRed,
           side: const BorderSide(color: AppTheme.accentRed, width: 1.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
         ),
       ),
     );
   }
 
-  Future<void> _confirmCancelListing(BuildContext context, ListingModel listing) async {
+  Future<void> _confirmCancelListing(
+      BuildContext context, ListingModel listing) async {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppTheme.surfaceDark,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: const Text('İlanı Sonlandır', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: const Text('İlanı Sonlandır',
+            style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
         content: const Text(
           'Bu ilanı erken bitirmek istediğinize emin misiniz? Alınmamış görevlerin bütçesi (bekleyenler hariç) cüzdanınıza anında iade edilecektir.',
           style: TextStyle(color: AppTheme.textMuted),
@@ -1033,15 +968,18 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx),
-            child: const Text('Vazgeç', style: TextStyle(color: AppTheme.textMuted)),
+            child: const Text('Vazgeç',
+                style: TextStyle(color: AppTheme.textMuted)),
           ),
           ElevatedButton(
             onPressed: () async {
               Navigator.pop(ctx);
               await _cancelListing(listing);
             },
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
-            child: const Text('Evet, Bitir', style: TextStyle(color: Colors.white)),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
+            child: const Text('Evet, Bitir',
+                style: TextStyle(color: Colors.white)),
           ),
         ],
       ),
@@ -1052,12 +990,13 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
     try {
       final userModel = ref.read(currentUserProvider).value;
       if (userModel == null) return;
-      
+
       await ref.read(databaseServiceProvider).stopListing(listing, userModel);
-      
+
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('İlan kapatıldı ve kalan bütçe iade edildi!')),
+          const SnackBar(
+              content: Text('İlan kapatıldı ve kalan bütçe iade edildi!')),
         );
         Navigator.pop(context);
       }
@@ -1072,9 +1011,7 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
   Future<void> _approveReview(ReviewModel review) async {
     try {
-      await ref
-          .read(databaseServiceProvider)
-          .approveReview(review);
+      await ref.read(databaseServiceProvider).approveReview(review);
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
