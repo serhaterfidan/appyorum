@@ -1407,6 +1407,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               ? (enteredAmount / liveRateValue!).toStringAsFixed(2)
               : '0.00';
           final isCrypto = payoutMethod == 'crypto';
+          final ibanRaw = _normalizeIban(ibanController.text);
+          final showIbanError =
+              !isCrypto && ibanRaw.isNotEmpty && !_isValidTurkishIban(ibanRaw);
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
@@ -1677,10 +1680,15 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   TextField(
                     controller: ibanController,
                     textCapitalization: TextCapitalization.characters,
+                    keyboardType: TextInputType.text,
+                    inputFormatters: const [_TurkishIbanInputFormatter()],
+                    onChanged: (_) => setSheetState(() {}),
                     style: const TextStyle(color: Colors.white, fontSize: 15),
                     decoration: InputDecoration(
                       labelText: 'IBAN',
                       hintText: 'TR00 0000 0000 0000 0000 0000 00',
+                      errorText:
+                          showIbanError ? 'Geçerli bir TR IBAN giriniz.' : null,
                       labelStyle: TextStyle(
                         color: Colors.white.withOpacity(0.6),
                       ),
@@ -1803,8 +1811,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
                                   if (!isCrypto &&
                                       (fullName.length < 3 ||
-                                          !iban.startsWith('TR') ||
-                                          iban.length != 26)) {
+                                          !_isValidTurkishIban(iban))) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text(
@@ -1903,6 +1910,52 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           );
         },
       ),
+    );
+  }
+
+  String _normalizeIban(String value) {
+    return value.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+  }
+
+  bool _isValidTurkishIban(String value) {
+    final iban = _normalizeIban(value);
+    if (!RegExp(r'^TR\d{24}$').hasMatch(iban)) return false;
+
+    final rearranged = '${iban.substring(4)}${iban.substring(0, 4)}';
+    var remainder = 0;
+    for (final codeUnit in rearranged.codeUnits) {
+      final char = String.fromCharCode(codeUnit);
+      final replacement = int.tryParse(char) ?? (codeUnit - 55);
+      for (final digit in replacement.toString().codeUnits) {
+        remainder = (remainder * 10 + digit - 48) % 97;
+      }
+    }
+    return remainder == 1;
+  }
+}
+
+class _TurkishIbanInputFormatter extends TextInputFormatter {
+  const _TurkishIbanInputFormatter();
+
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final raw =
+        newValue.text.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    final limited = raw.length > 26 ? raw.substring(0, 26) : raw;
+    final buffer = StringBuffer();
+
+    for (var i = 0; i < limited.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write(' ');
+      buffer.write(limited[i]);
+    }
+
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
     );
   }
 }
