@@ -29,8 +29,8 @@ final authStateProvider = StreamProvider<User?>((ref) {
 
 final currentUserProvider =
     StateNotifierProvider<CurrentUserNotifier, AsyncValue<UserModel?>>((ref) {
-      return CurrentUserNotifier(ref);
-    });
+  return CurrentUserNotifier(ref);
+});
 
 class CurrentUserNotifier extends StateNotifier<AsyncValue<UserModel?>> {
   final Ref _ref;
@@ -59,7 +59,8 @@ class CurrentUserNotifier extends StateNotifier<AsyncValue<UserModel?>> {
 
   void _listenToUser(String uid) {
     _subscription?.cancel();
-    _subscription = _ref.read(databaseServiceProvider).getUserStream(uid).listen((
+    _subscription =
+        _ref.read(databaseServiceProvider).getUserStream(uid).listen((
       user,
     ) async {
       if (user == null) {
@@ -104,10 +105,10 @@ final myListingsProvider = StreamProvider<List<ListingModel>>((ref) {
   return ref.read(databaseServiceProvider).getListingsByOwner(user.uid);
 });
 
-final listingDetailProvider = StreamProvider.autoDispose
-    .family<ListingModel?, String>((ref, listingId) {
-      return ref.read(databaseServiceProvider).getListingStream(listingId);
-    });
+final listingDetailProvider =
+    StreamProvider.autoDispose.family<ListingModel?, String>((ref, listingId) {
+  return ref.read(databaseServiceProvider).getListingStream(listingId);
+});
 
 final allowedPlatformsProvider = Provider<List<ReviewPlatform>>((ref) {
   // authStateProvider yerine currentUserProvider'ı dinleyerek User modeline (ve lastSignInProvider'a) ulaşıyoruz.
@@ -126,34 +127,32 @@ final allowedPlatformsProvider = Provider<List<ReviewPlatform>>((ref) {
 
 final filteredListingsProvider =
     StreamProvider.family<List<ListingModel>, ReviewPlatform?>((ref, platform) {
-      final user = ref.watch(authStateProvider).value;
-      if (user == null) return Stream.value([]);
+  final user = ref.watch(authStateProvider).value;
+  if (user == null) return Stream.value([]);
 
-      final allowedPlatforms = ref.watch(allowedPlatformsProvider);
+  final allowedPlatforms = ref.watch(allowedPlatformsProvider);
 
-      if (platform != null && !allowedPlatforms.contains(platform)) {
-        return Stream.value([]);
-      }
+  if (platform != null && !allowedPlatforms.contains(platform)) {
+    return Stream.value([]);
+  }
 
-      Stream<List<ListingModel>> baseStream;
-      if (platform == null) {
-        baseStream = ref.read(databaseServiceProvider).getActiveListings();
-      } else {
-        baseStream = ref
-            .read(databaseServiceProvider)
-            .getListingsByPlatform(platform);
-      }
+  Stream<List<ListingModel>> baseStream;
+  if (platform == null) {
+    baseStream = ref.read(databaseServiceProvider).getActiveListings();
+  } else {
+    baseStream =
+        ref.read(databaseServiceProvider).getListingsByPlatform(platform);
+  }
 
-      if (allowedPlatforms.length == ReviewPlatform.values.length) {
-        return baseStream;
-      }
+  if (allowedPlatforms.length == ReviewPlatform.values.length) {
+    return baseStream;
+  }
 
-      return baseStream.map(
-        (listings) => listings
-            .where((l) => allowedPlatforms.contains(l.platform))
-            .toList(),
-      );
-    });
+  return baseStream.map(
+    (listings) =>
+        listings.where((l) => allowedPlatforms.contains(l.platform)).toList(),
+  );
+});
 
 // ============ REVIEWS ============
 
@@ -186,8 +185,12 @@ final userTransactionsProvider = StreamProvider<List<WalletTransaction>>((ref) {
 });
 
 final isAdminProvider = Provider<bool>((ref) {
-  final user = ref.watch(currentUserProvider).value;
-  return user?.email.toLowerCase() == AppConstants.adminEmail;
+  final userModelEmail = ref.watch(currentUserProvider).value?.email;
+  final authEmail = ref.watch(authStateProvider).value?.email;
+  final email =
+      (userModelEmail?.isNotEmpty == true ? userModelEmail : authEmail)
+          ?.toLowerCase();
+  return email == AppConstants.adminEmail;
 });
 
 final withdrawalRequestsProvider = StreamProvider<List<WithdrawalRequestModel>>(
