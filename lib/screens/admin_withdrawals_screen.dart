@@ -6,11 +6,27 @@ import '../core/theme/app_theme.dart';
 import '../models/withdrawal_request_model.dart';
 import '../providers/providers.dart';
 
-class AdminWithdrawalsScreen extends ConsumerWidget {
+class AdminWithdrawalsScreen extends ConsumerStatefulWidget {
   const AdminWithdrawalsScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AdminWithdrawalsScreen> createState() =>
+      _AdminWithdrawalsScreenState();
+}
+
+class _AdminWithdrawalsScreenState
+    extends ConsumerState<AdminWithdrawalsScreen> {
+  final _searchController = TextEditingController();
+  String _searchQuery = '';
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final isAdmin = ref.watch(isAdminProvider);
     final requestsAsync = ref.watch(withdrawalRequestsProvider);
 
@@ -43,6 +59,16 @@ class AdminWithdrawalsScreen extends ConsumerWidget {
         onRefresh: () async => ref.invalidate(withdrawalRequestsProvider),
         child: requestsAsync.when(
           data: (requests) {
+            final normalizedQuery = _searchQuery.trim().toLowerCase();
+            final filteredRequests = normalizedQuery.isEmpty
+                ? requests
+                : requests.where((request) {
+                    return request.userEmail.toLowerCase().contains(
+                              normalizedQuery,
+                            ) ||
+                        request.userId.toLowerCase().contains(normalizedQuery);
+                  }).toList();
+
             if (requests.isEmpty) {
               return ListView(
                 physics: const AlwaysScrollableScrollPhysics(),
@@ -76,13 +102,84 @@ class AdminWithdrawalsScreen extends ConsumerWidget {
                   pendingTotal: pendingTotal,
                 ),
                 const SizedBox(height: 16),
-                ...requests.map((request) => _WithdrawalCard(request: request)),
+                _SearchField(
+                  controller: _searchController,
+                  onChanged: (value) => setState(() => _searchQuery = value),
+                  onClear: () {
+                    _searchController.clear();
+                    setState(() => _searchQuery = '');
+                  },
+                ),
+                const SizedBox(height: 16),
+                if (filteredRequests.isEmpty)
+                  Container(
+                    padding: const EdgeInsets.all(24),
+                    decoration: AppTheme.glassDecoration(),
+                    child: const Center(
+                      child: Text(
+                        'Arama ile eşleşen çekim talebi yok',
+                        style: TextStyle(color: AppTheme.textMuted),
+                      ),
+                    ),
+                  )
+                else
+                  ...filteredRequests.map(
+                    (request) => _WithdrawalCard(request: request),
+                  ),
                 const SizedBox(height: 80),
               ],
             );
           },
           loading: () => const Center(child: CircularProgressIndicator()),
           error: (e, _) => Center(child: Text('Hata: $e')),
+        ),
+      ),
+    );
+  }
+}
+
+class _SearchField extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback onClear;
+
+  const _SearchField({
+    required this.controller,
+    required this.onChanged,
+    required this.onClear,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return TextField(
+      controller: controller,
+      onChanged: onChanged,
+      style: const TextStyle(color: AppTheme.textPrimary),
+      keyboardType: TextInputType.emailAddress,
+      textInputAction: TextInputAction.search,
+      decoration: InputDecoration(
+        hintText: 'Mail ile ara',
+        prefixIcon: const Icon(Icons.search_rounded),
+        suffixIcon: controller.text.isEmpty
+            ? null
+            : IconButton(
+                tooltip: 'Temizle',
+                onPressed: onClear,
+                icon: const Icon(Icons.close_rounded),
+              ),
+        filled: true,
+        fillColor: Colors.white.withOpacity(0.04),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.06)),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: BorderSide(color: Colors.white.withOpacity(0.06)),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppTheme.accentTeal, width: 1.5),
         ),
       ),
     );
