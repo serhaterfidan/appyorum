@@ -6,6 +6,9 @@ class WithdrawalRequestModel {
   final double userPendingWithdrawals;
   final double amount;
   final String address;
+  final String payoutMethod;
+  final String ibanFullName;
+  final String iban;
   final String status;
   final String mailStatus;
   final String? txId;
@@ -22,6 +25,9 @@ class WithdrawalRequestModel {
     required this.userPendingWithdrawals,
     required this.amount,
     required this.address,
+    required this.payoutMethod,
+    required this.ibanFullName,
+    required this.iban,
     required this.status,
     required this.mailStatus,
     this.txId,
@@ -33,6 +39,8 @@ class WithdrawalRequestModel {
 
   bool get isPending => status == 'pending';
   bool get isMailSent => mailStatus == 'mail_sent';
+  bool get isIban => payoutMethod == 'iban';
+  String get destinationLabel => isIban ? iban : address;
 
   factory WithdrawalRequestModel.fromRTDB(
     String key,
@@ -49,6 +57,9 @@ class WithdrawalRequestModel {
           (userData?['pendingWithdrawals'] as num?)?.toDouble() ?? 0.0,
       amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
       address: data['address']?.toString() ?? '',
+      payoutMethod: data['payoutMethod']?.toString() ?? 'crypto',
+      ibanFullName: data['ibanFullName']?.toString() ?? '',
+      iban: data['iban']?.toString() ?? '',
       status: data['status']?.toString() ?? 'pending',
       mailStatus: data['mailStatus']?.toString() ?? 'unknown',
       txId: data['txId']?.toString(),

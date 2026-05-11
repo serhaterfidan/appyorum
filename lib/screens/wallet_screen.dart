@@ -48,8 +48,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             final prevTx = prevList.where((t) => t.id == nextTx.id).firstOrNull;
             if (prevTx != null) {
               final prevDescLower = (prevTx.description ?? '').toLowerCase();
-              final wasPending =
-                  prevDescLower.contains('bekliyor') ||
+              final wasPending = prevDescLower.contains('bekliyor') ||
                   prevDescLower.contains('alındı');
 
               if (wasPending) {
@@ -404,8 +403,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final descLower = rawDesc.toLowerCase();
 
     // Check both raw and lower to bypass Turkish 'İ' lowercase issues
-    final isPending =
-        descLower.contains('bekliyor') ||
+    final isPending = descLower.contains('bekliyor') ||
         rawDesc.contains('Bekliyor') ||
         descLower.contains('alındı') ||
         rawDesc.contains('Alındı');
@@ -415,8 +413,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final color = isCancelled
         ? AppTheme.accentRed
         : (!isIncome
-              ? AppTheme.accentPurple
-              : (isPending ? AppTheme.accentOrange : AppTheme.accentGreen));
+            ? AppTheme.accentPurple
+            : (isPending ? AppTheme.accentOrange : AppTheme.accentGreen));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -459,10 +457,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         isCancelled
                             ? Icons.cancel_outlined
                             : (isPending
-                                  ? Icons.access_time_rounded
-                                  : (isIncome
-                                        ? Icons.arrow_downward_rounded
-                                        : Icons.arrow_upward_rounded)),
+                                ? Icons.access_time_rounded
+                                : (isIncome
+                                    ? Icons.arrow_downward_rounded
+                                    : Icons.arrow_upward_rounded)),
                         color: color,
                         size: 20,
                       ),
@@ -794,9 +792,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
     // 2) Benzersiz tanımlama için rastgele 4 haneli ondalık ekle
     final randomFraction = Random().nextInt(8999) + 1000;
-    final fractionString = (randomFraction / 10000)
-        .toStringAsFixed(4)
-        .substring(1);
+    final fractionString =
+        (randomFraction / 10000).toStringAsFixed(4).substring(1);
     final exactAmountUsdt = double.parse(
       baseUsdt.toInt().toString() + fractionString,
     );
@@ -1100,8 +1097,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                                         .withOpacity(0.08),
                                                     borderRadius:
                                                         BorderRadius.circular(
-                                                          8,
-                                                        ),
+                                                      8,
+                                                    ),
                                                   ),
                                                   child: const Icon(
                                                     Icons.copy_rounded,
@@ -1158,14 +1155,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                         child: CircularProgressIndicator(
                                           value: timerProgress,
                                           strokeWidth: 3,
-                                          backgroundColor: Colors.white
-                                              .withOpacity(0.08),
+                                          backgroundColor:
+                                              Colors.white.withOpacity(0.08),
                                           valueColor:
                                               AlwaysStoppedAnimation<Color>(
-                                                isExpired
-                                                    ? AppTheme.accentRed
-                                                    : AppTheme.accentGreen,
-                                              ),
+                                            isExpired
+                                                ? AppTheme.accentRed
+                                                : AppTheme.accentGreen,
+                                          ),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
@@ -1224,12 +1221,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                         child: CircularProgressIndicator(
                                           value: 0,
                                           strokeWidth: 3,
-                                          backgroundColor: Colors.white
-                                              .withOpacity(0.08),
+                                          backgroundColor:
+                                              Colors.white.withOpacity(0.08),
                                           valueColor:
                                               const AlwaysStoppedAnimation<
-                                                Color
-                                              >(AppTheme.accentGreen),
+                                                  Color>(AppTheme.accentGreen),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
@@ -1382,6 +1378,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   void _showWithdrawDialog(double balance) {
     final withdrawController = TextEditingController();
     final walletController = TextEditingController();
+    final fullNameController = TextEditingController();
+    final ibanController = TextEditingController();
+    String payoutMethod = 'crypto';
     double? liveRateValue;
     bool isLoadingRate = false;
     bool isSubmitting = false;
@@ -1407,6 +1406,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           final estimatedUsdt = liveRateValue != null && enteredAmount > 0
               ? (enteredAmount / liveRateValue!).toStringAsFixed(2)
               : '0.00';
+          final isCrypto = payoutMethod == 'crypto';
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
@@ -1538,6 +1538,29 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
                 ],
                 const SizedBox(height: 20),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment(
+                      value: 'crypto',
+                      icon: Icon(Icons.currency_bitcoin_rounded),
+                      label: Text('Kripto'),
+                    ),
+                    ButtonSegment(
+                      value: 'iban',
+                      icon: Icon(Icons.account_balance_rounded),
+                      label: Text('IBAN'),
+                    ),
+                  ],
+                  selected: {payoutMethod},
+                  onSelectionChanged: isSubmitting
+                      ? null
+                      : (selection) {
+                          setSheetState(() {
+                            payoutMethod = selection.first;
+                          });
+                        },
+                ),
+                const SizedBox(height: 16),
                 TextField(
                   controller: withdrawController,
                   keyboardType: const TextInputType.numberWithOptions(
@@ -1560,22 +1583,26 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       Icons.currency_lira_rounded,
                       color: Colors.white70,
                     ),
-                    suffixIcon: Padding(
-                      padding: const EdgeInsets.only(right: 16),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            '~ $estimatedUsdt USDT',
-                            style: TextStyle(
-                              color: AppTheme.accentGreen.withOpacity(0.8),
-                              fontWeight: FontWeight.bold,
-                              fontSize: 14,
+                    suffixIcon: isCrypto
+                        ? Padding(
+                            padding: const EdgeInsets.only(right: 16),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  '~ $estimatedUsdt USDT',
+                                  style: TextStyle(
+                                    color: AppTheme.accentGreen.withOpacity(
+                                      0.8,
+                                    ),
+                                    fontWeight: FontWeight.bold,
+                                    fontSize: 14,
+                                  ),
+                                ),
+                              ],
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
+                          )
+                        : null,
                     filled: true,
                     fillColor: Colors.white.withOpacity(0.04),
                     border: OutlineInputBorder(
@@ -1591,30 +1618,91 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                TextField(
-                  controller: walletController,
-                  style: const TextStyle(color: Colors.white, fontSize: 15),
-                  decoration: InputDecoration(
-                    labelText: 'Binance USDT (BEP20) Adresiniz',
-                    labelStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                    prefixIcon: const Icon(
-                      Icons.wallet_rounded,
-                      color: Colors.white70,
+                if (isCrypto)
+                  TextField(
+                    controller: walletController,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'Binance USDT (BEP20) Adresiniz',
+                      labelStyle: TextStyle(
+                        color: Colors.white.withOpacity(0.6),
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.wallet_rounded,
+                        color: Colors.white70,
+                      ),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.04),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppTheme.accentPurple,
+                        ),
+                      ),
                     ),
-                    filled: true,
-                    fillColor: Colors.white.withOpacity(0.04),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: BorderSide.none,
-                    ),
-                    focusedBorder: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(
-                        color: AppTheme.accentPurple,
+                  )
+                else ...[
+                  TextField(
+                    controller: fullNameController,
+                    textCapitalization: TextCapitalization.words,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'Ad Soyad',
+                      labelStyle: TextStyle(
+                        color: Colors.white.withOpacity(0.6),
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.person_rounded,
+                        color: Colors.white70,
+                      ),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.04),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppTheme.accentPurple,
+                        ),
                       ),
                     ),
                   ),
-                ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: ibanController,
+                    textCapitalization: TextCapitalization.characters,
+                    style: const TextStyle(color: Colors.white, fontSize: 15),
+                    decoration: InputDecoration(
+                      labelText: 'IBAN',
+                      hintText: 'TR00 0000 0000 0000 0000 0000 00',
+                      labelStyle: TextStyle(
+                        color: Colors.white.withOpacity(0.6),
+                      ),
+                      prefixIcon: const Icon(
+                        Icons.account_balance_rounded,
+                        color: Colors.white70,
+                      ),
+                      filled: true,
+                      fillColor: Colors.white.withOpacity(0.04),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: BorderSide.none,
+                      ),
+                      focusedBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(14),
+                        borderSide: const BorderSide(
+                          color: AppTheme.accentPurple,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
                 const SizedBox(height: 32),
                 Row(
                   children: [
@@ -1654,7 +1742,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                           ],
                         ),
                         child: ElevatedButton(
-                          onPressed: (liveRateValue == null || isSubmitting)
+                          onPressed: ((isCrypto && liveRateValue == null) ||
+                                  isSubmitting)
                               ? null
                               : () async {
                                   if (isSubmitting) return;
@@ -1664,6 +1753,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                     withdrawController.text,
                                   );
                                   final address = walletController.text.trim();
+                                  final fullName =
+                                      fullNameController.text.trim();
+                                  final iban = ibanController.text
+                                      .trim()
+                                      .replaceAll(' ', '')
+                                      .toUpperCase();
 
                                   if (amount == null ||
                                       amount <= 0 ||
@@ -1691,13 +1786,29 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                     return;
                                   }
 
-                                  if (address.isEmpty ||
-                                      !address.startsWith('0x') ||
-                                      address.length < 40) {
+                                  if (isCrypto &&
+                                      (address.isEmpty ||
+                                          !address.startsWith('0x') ||
+                                          address.length < 40)) {
                                     ScaffoldMessenger.of(context).showSnackBar(
                                       const SnackBar(
                                         content: Text(
                                           'Geçerli bir BSC (BEP20) cüzdan adresi giriniz.',
+                                        ),
+                                      ),
+                                    );
+                                    setSheetState(() => isSubmitting = false);
+                                    return;
+                                  }
+
+                                  if (!isCrypto &&
+                                      (fullName.length < 3 ||
+                                          !iban.startsWith('TR') ||
+                                          iban.length != 26)) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Ad soyad ve geçerli bir TR IBAN giriniz.',
                                         ),
                                       ),
                                     );
@@ -1714,7 +1825,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                           .createWithdrawRequest(
                                             user.uid,
                                             amount,
-                                            address,
+                                            isCrypto ? address : iban,
+                                            payoutMethod: payoutMethod,
+                                            ibanFullName:
+                                                isCrypto ? null : fullName,
+                                            iban: isCrypto ? null : iban,
                                           );
 
                                       if (ctx.mounted)
@@ -1769,7 +1884,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                   ),
                                 )
                               : Text(
-                                  liveRateValue == null
+                                  isCrypto && liveRateValue == null
                                       ? 'Kur Yükleniyor...'
                                       : 'Talebi Onayla',
                                   style: const TextStyle(

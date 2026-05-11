@@ -57,8 +57,11 @@ class DatabaseService {
   Future<void> createWithdrawRequest(
     String userId,
     double amountTry,
-    String bep20Address,
-  ) async {
+    String destination, {
+    String payoutMethod = 'crypto',
+    String? ibanFullName,
+    String? iban,
+  }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw Exception("Oturum bulunamadı");
 
@@ -70,7 +73,13 @@ class DatabaseService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $idToken',
         },
-        body: jsonEncode({'amount': amountTry, 'address': bep20Address}),
+        body: jsonEncode({
+          'amount': amountTry,
+          'address': destination,
+          'payoutMethod': payoutMethod,
+          'ibanFullName': ibanFullName,
+          'iban': iban,
+        }),
       );
 
       final respData = jsonDecode(response.body);

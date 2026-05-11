@@ -154,10 +154,18 @@ async function verifyAuthToken(request, env) {
 
 async function handleWithdraw(request, env, headers) {
   const uid = await verifyAuthToken(request, env);
-  const { amount, address } = await request.json();
+  const { amount, address, payoutMethod = "crypto", ibanFullName = "", iban = "" } = await request.json();
 
-  if (!amount || amount <= 0 || !address) {
+  if (!amount || amount <= 0) {
     return new Response(JSON.stringify({ error: "Geçersiz parametreler" }), { status: 400, headers });
+  }
+
+  if (payoutMethod === "crypto" && !address) {
+    return new Response(JSON.stringify({ error: "Kripto adresi gerekli" }), { status: 400, headers });
+  }
+
+  if (payoutMethod === "iban" && (!ibanFullName || !iban || !iban.startsWith("TR") || iban.length !== 26)) {
+    return new Response(JSON.stringify({ error: "Geçerli ad soyad ve IBAN gerekli" }), { status: 400, headers });
   }
 
   // Kullanıcının güncel bakiyesini yetkili (admin) olarak kontrol et
@@ -186,6 +194,9 @@ async function handleWithdraw(request, env, headers) {
     userEmail: user.email || "Bilinmeyen E-posta",
     amount,
     address,
+    payoutMethod,
+    ibanFullName,
+    iban,
   });
 
   // 2. Çekim talebini kaydet
@@ -198,7 +209,10 @@ async function handleWithdraw(request, env, headers) {
       userId: uid,
       userEmail: user.email || "",
       amount: amount,
-      address: address,
+      address: payoutMethod === "crypto" ? address : "",
+      payoutMethod: payoutMethod,
+      ibanFullName: payoutMethod === "iban" ? ibanFullName : "",
+      iban: payoutMethod === "iban" ? iban : "",
       status: "pending",
       mailStatus: mailStatus,
       createdAt: Date.now(),
@@ -304,14 +318,15 @@ async function handleAdminCompleteWithdrawal(request, env, headers) {
   return new Response(JSON.stringify({ success: true }), { headers });
 }
 
-async function sendWithdrawalMail(env, { userEmail, amount, address }) {
+async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMethod, ibanFullName, iban }) {
   try {
     const apiKey = env.MAILGUN_API_KEY;
     if (!apiKey) return "mail_skipped";
 
     const domain = env.MAILGUN_DOMAIN || "mail.appyorum.com";
     const targetEmail = env.WITHDRAWAL_TARGET_EMAIL || "colorsnative@gmail.com";
-    const qrCodeUrl = `https://quickchart.io/qr?text=${encodeURIComponent(address)}`;
+    const isIban = payoutMethod === "iban";
+    const qrCodeUrl = `https://quickchart.io/qr?text=${encodeURIComponent(address || iban)}`;
     const form = new FormData();
 
     form.append("from", "AppYorum Sistem <iletisim@mail.appyorum.com>");
@@ -321,7 +336,9 @@ async function sendWithdrawalMail(env, { userEmail, amount, address }) {
 
 Gönderilecek Tutar: ₺${Number(amount).toFixed(2)}
 Kullanıcı (E-posta): ${userEmail}
-İstenilen USDT (BEP20) Adresi: ${address}
+Çekim Yöntemi: ${isIban ? "IBAN" : "Kripto USDT (BEP20)"}
+${isIban ? `Ad Soyad: ${ibanFullName}
+IBAN: ${iban}` : `İstenilen USDT (BEP20) Adresi: ${address}`}
 
 Bu mesaj otomatik olarak oluşturulmuştur.`);
     form.append("html", `
@@ -329,15 +346,20 @@ Bu mesaj otomatik olarak oluşturulmuştur.`);
       <h2 style="color: #7C3AED;">Sistem Bildirimi: Çekim Talebi</h2>
       <p><strong>Gönderilecek Tutar:</strong> ₺${Number(amount).toFixed(2)}</p>
       <p><strong>Kullanıcı:</strong> ${userEmail}</p>
+      <p><strong>Çekim Yöntemi:</strong> ${isIban ? "IBAN" : "Kripto USDT (BEP20)"}</p>
       <hr />
-      <p style="font-size: 13px; color: #555;">Kullanıcının talep ettiği USDT (BEP20) Adresi:</p>
+      ${isIban ? `<p style="font-size: 13px; color: #555;">Kullanıcının banka bilgileri:</p>
+      <div style="background-color: #f7f7f7; padding: 12px; border-radius: 6px; word-break: break-all; font-family: monospace; font-size: 14px; font-weight: bold;">
+        Ad Soyad: ${ibanFullName}<br>
+        IBAN: ${iban}
+      </div>` : `<p style="font-size: 13px; color: #555;">Kullanıcının talep ettiği USDT (BEP20) Adresi:</p>
       <div style="background-color: #f7f7f7; padding: 12px; border-radius: 6px; word-break: break-all; font-family: monospace; font-size: 14px; font-weight: bold;">
         ${address}
       </div>
       <p style="text-align: center; margin-top: 20px;">
         <strong>Hızlı İşlem İçin QR Kodunu Okutun:</strong><br><br>
         <img src="${qrCodeUrl}" alt="Cüzdan Adresi QR" width="250" height="250" style="border-radius: 10px; width: 250px; height: 250px; border: 2px solid #00D1B2;" />
-      </p>
+      </p>`}
     </div>
   `);
 
@@ -787,6 +809,7 @@ async function processPendingWithdrawals(env) {
 
   let matchedCount = 0;
   for (const [reqId, request] of Object.entries(requestsData)) {
+    if (request.payoutMethod === "iban") continue;
     if (!request.address || !request.amount) continue;
 
     const fromAddressPadded = '0x000000000000000000000000' + env.MASTER_WALLET.slice(2).toLowerCase();

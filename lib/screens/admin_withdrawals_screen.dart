@@ -66,7 +66,13 @@ class _AdminWithdrawalsScreenState
                     return request.userEmail.toLowerCase().contains(
                               normalizedQuery,
                             ) ||
-                        request.userId.toLowerCase().contains(normalizedQuery);
+                        request.userId.toLowerCase().contains(
+                              normalizedQuery,
+                            ) ||
+                        request.ibanFullName.toLowerCase().contains(
+                              normalizedQuery,
+                            ) ||
+                        request.iban.toLowerCase().contains(normalizedQuery);
                   }).toList();
 
             if (requests.isEmpty) {
@@ -325,6 +331,12 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                 value: '₺${request.userPendingWithdrawals.toStringAsFixed(2)}',
               ),
               _Badge(
+                label: request.isIban ? 'IBAN' : 'Kripto',
+                color: request.isIban
+                    ? AppTheme.accentBlue
+                    : AppTheme.accentPurple,
+              ),
+              _Badge(
                 label: request.isMailSent
                     ? 'mail sent'
                     : request.mailStatus.replaceAll('_', ' '),
@@ -340,10 +352,22 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
           InkWell(
             onTap: () async {
               final messenger = ScaffoldMessenger.of(context);
-              await Clipboard.setData(ClipboardData(text: request.address));
+              await Clipboard.setData(
+                ClipboardData(
+                  text: request.isIban
+                      ? '${request.ibanFullName}\n${request.iban}'
+                      : request.address,
+                ),
+              );
               if (mounted) {
                 messenger.showSnackBar(
-                  const SnackBar(content: Text('Adres kopyalandı')),
+                  SnackBar(
+                    content: Text(
+                      request.isIban
+                          ? 'IBAN bilgisi kopyalandı'
+                          : 'Adres kopyalandı',
+                    ),
+                  ),
                 );
               }
             },
@@ -357,7 +381,9 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                 border: Border.all(color: Colors.white.withOpacity(0.06)),
               ),
               child: Text(
-                request.address,
+                request.isIban
+                    ? '${request.ibanFullName}\n${request.iban}'
+                    : request.address,
                 style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontFamily: 'monospace',
