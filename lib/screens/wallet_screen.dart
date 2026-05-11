@@ -1409,7 +1409,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           final isCrypto = payoutMethod == 'crypto';
           final ibanRaw = _normalizeIban(ibanController.text);
           final showIbanError =
-              !isCrypto && ibanRaw.isNotEmpty && !_isValidTurkishIban(ibanRaw);
+              !isCrypto && ibanRaw.length > 2 && !_isValidTurkishIban(ibanRaw);
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
@@ -1914,7 +1914,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   }
 
   String _normalizeIban(String value) {
-    return value.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    final raw = value.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+    if (raw.startsWith('TR')) {
+      return 'TR${raw.substring(2).replaceAll(RegExp(r'[^0-9]'), '')}';
+    }
+    if (raw.startsWith('T')) {
+      return 'TR${raw.substring(1).replaceAll(RegExp(r'[^0-9]'), '')}';
+    }
+    return 'TR${raw.replaceAll(RegExp(r'[^0-9]'), '')}';
   }
 
   bool _isValidTurkishIban(String value) {
@@ -1944,7 +1951,14 @@ class _TurkishIbanInputFormatter extends TextInputFormatter {
   ) {
     final raw =
         newValue.text.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
-    final limited = raw.length > 26 ? raw.substring(0, 26) : raw;
+    final digits = raw.startsWith('TR')
+        ? raw.substring(2).replaceAll(RegExp(r'[^0-9]'), '')
+        : raw.startsWith('T')
+            ? raw.substring(1).replaceAll(RegExp(r'[^0-9]'), '')
+            : raw.replaceAll(RegExp(r'[^0-9]'), '');
+    final normalized = 'TR$digits';
+    final limited =
+        normalized.length > 26 ? normalized.substring(0, 26) : normalized;
     final buffer = StringBuffer();
 
     for (var i = 0; i < limited.length; i++) {
