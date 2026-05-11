@@ -168,9 +168,8 @@ class AppTheme {
     // letterSpacing ve ShaderMask çakıştığında cümlenin sonunu kırpmasını engeller.
     return ShaderMask(
       blendMode: BlendMode.srcIn,
-      shaderCallback: (bounds) =>
-          (gradient ?? primaryGradient).createShader(
-            Rect.fromLTWH(0, 0, bounds.width + 12, bounds.height),
+      shaderCallback: (bounds) => (gradient ?? primaryGradient).createShader(
+        Rect.fromLTWH(0, 0, bounds.width + 12, bounds.height),
       ),
       child: Padding(
         padding: const EdgeInsets.only(right: 4.0),
@@ -212,7 +211,7 @@ class AppTheme {
         ),
         iconTheme: IconThemeData(color: textPrimary),
       ),
-      cardTheme: CardTheme(
+      cardTheme: CardThemeData(
         color: cardDark,
         elevation: 0,
         shape: RoundedRectangleBorder(
@@ -312,7 +311,7 @@ class AppTheme {
         ),
         behavior: SnackBarBehavior.floating,
       ),
-      dialogTheme: DialogTheme(
+      dialogTheme: DialogThemeData(
         backgroundColor: const Color(0xFF1E293B),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(24),

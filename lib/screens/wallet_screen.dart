@@ -10,7 +10,6 @@ import '../providers/providers.dart';
 import 'package:intl/intl.dart';
 import '../core/constants.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import '../services/email_service.dart';
 import 'package:http/http.dart' as http;
 
 class WalletScreen extends ConsumerStatefulWidget {
@@ -33,7 +32,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   @override
   Widget build(BuildContext context) {
     // Canlı İşlem Durumu Taraması (Toast Bildirimi İçin)
-    ref.listen<AsyncValue<List<WalletTransaction>>>(userTransactionsProvider, (previous, next) {
+    ref.listen<AsyncValue<List<WalletTransaction>>>(userTransactionsProvider, (
+      previous,
+      next,
+    ) {
       if (previous != null && previous.hasValue && next.hasValue && mounted) {
         final prevList = previous.value!;
         final nextList = next.value!;
@@ -46,7 +48,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             final prevTx = prevList.where((t) => t.id == nextTx.id).firstOrNull;
             if (prevTx != null) {
               final prevDescLower = (prevTx.description ?? '').toLowerCase();
-              final wasPending = prevDescLower.contains('bekliyor') || prevDescLower.contains('alındı');
+              final wasPending =
+                  prevDescLower.contains('bekliyor') ||
+                  prevDescLower.contains('alındı');
 
               if (wasPending) {
                 _notifiedTxIds.add(nextTx.id);
@@ -55,7 +59,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   SnackBar(
                     content: Row(
                       children: [
-                        const Icon(Icons.check_circle_rounded, color: Colors.white),
+                        const Icon(
+                          Icons.check_circle_rounded,
+                          color: Colors.white,
+                        ),
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
@@ -67,7 +74,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     ),
                     backgroundColor: AppTheme.accentGreen,
                     behavior: SnackBarBehavior.floating,
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                     margin: const EdgeInsets.all(16),
                     duration: const Duration(seconds: 4),
                   ),
@@ -113,7 +122,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
               padding: const EdgeInsets.all(20),
               children: [
                 // Balance Card
-                _buildBalanceCard(user.walletBalance, user.escrowBalance, user.pendingWithdrawals),
+                _buildBalanceCard(
+                  user.walletBalance,
+                  user.escrowBalance,
+                  user.pendingWithdrawals,
+                ),
                 const SizedBox(height: 16),
 
                 // Quick Actions
@@ -188,7 +201,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   Future<void> _onRefresh(WidgetRef ref) async {
     // 1) Trigger the Cloudflare worker to scan blockchain for pending deposits/withdrawals
     try {
-      await http.get(Uri.parse('${AppConstants.workerBaseUrl}/api/process-chain'));
+      await http.get(
+        Uri.parse('${AppConstants.workerBaseUrl}/api/process-chain'),
+      );
     } catch (_) {
       // Silently fail - the cron will catch up anyway
     }
@@ -224,7 +239,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              border: Border.all(color: Colors.white.withOpacity(0.06), width: 1.5),
+              border: Border.all(
+                color: Colors.white.withOpacity(0.06),
+                width: 1.5,
+              ),
             ),
           ),
           // Top Right Glow
@@ -280,7 +298,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    Icon(Icons.account_balance_wallet_rounded, color: Colors.white.withOpacity(0.3), size: 24),
+                    Icon(
+                      Icons.account_balance_wallet_rounded,
+                      color: Colors.white.withOpacity(0.3),
+                      size: 24,
+                    ),
                   ],
                 ),
                 const SizedBox(height: 12),
@@ -295,7 +317,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 ),
                 const SizedBox(height: 24),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 12,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.black.withOpacity(0.25),
                     borderRadius: BorderRadius.circular(14),
@@ -304,7 +329,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock_rounded, color: AppTheme.accentOrange.withOpacity(0.9), size: 16),
+                      Icon(
+                        Icons.lock_rounded,
+                        color: AppTheme.accentOrange.withOpacity(0.9),
+                        size: 16,
+                      ),
                       const SizedBox(width: 8),
                       Text(
                         'Escrow (Kilitli): ₺${escrow.toStringAsFixed(2)}',
@@ -326,17 +355,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   }
 
   Widget _buildActionButton(
-      String label, IconData icon, Color color, VoidCallback onTap) {
+    String label,
+    IconData icon,
+    Color color,
+    VoidCallback onTap,
+  ) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
         padding: const EdgeInsets.all(18),
         decoration: BoxDecoration(
           gradient: LinearGradient(
-            colors: [
-              color.withOpacity(0.1),
-              color.withOpacity(0.04),
-            ],
+            colors: [color.withOpacity(0.1), color.withOpacity(0.04)],
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
           ),
@@ -372,16 +402,21 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
     final isIncome = t.amount > 0;
     final rawDesc = t.description ?? '';
     final descLower = rawDesc.toLowerCase();
-    
+
     // Check both raw and lower to bypass Turkish 'İ' lowercase issues
-    final isPending = descLower.contains('bekliyor') || rawDesc.contains('Bekliyor') || descLower.contains('alındı') || rawDesc.contains('Alındı');
-    final isCancelled = descLower.contains('iptal') || rawDesc.contains('İptal');
+    final isPending =
+        descLower.contains('bekliyor') ||
+        rawDesc.contains('Bekliyor') ||
+        descLower.contains('alındı') ||
+        rawDesc.contains('Alındı');
+    final isCancelled =
+        descLower.contains('iptal') || rawDesc.contains('İptal');
 
     final color = isCancelled
         ? AppTheme.accentRed
         : (!isIncome
-            ? AppTheme.accentPurple
-            : (isPending ? AppTheme.accentOrange : AppTheme.accentGreen));
+              ? AppTheme.accentPurple
+              : (isPending ? AppTheme.accentOrange : AppTheme.accentGreen));
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
@@ -424,8 +459,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         isCancelled
                             ? Icons.cancel_outlined
                             : (isPending
-                                ? Icons.access_time_rounded
-                                : (isIncome ? Icons.arrow_downward_rounded : Icons.arrow_upward_rounded)),
+                                  ? Icons.access_time_rounded
+                                  : (isIncome
+                                        ? Icons.arrow_downward_rounded
+                                        : Icons.arrow_upward_rounded)),
                         color: color,
                         size: 20,
                       ),
@@ -445,7 +482,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                           ),
                           const SizedBox(height: 2),
                           Text(
-                            t.description ?? DateFormat('dd MMM HH:mm', 'tr').format(t.createdAt),
+                            t.description ??
+                                DateFormat(
+                                  'dd MMM HH:mm',
+                                  'tr',
+                                ).format(t.createdAt),
                             style: const TextStyle(
                               color: AppTheme.textMuted,
                               fontSize: 12,
@@ -494,7 +535,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           }
           return Padding(
             padding: EdgeInsets.fromLTRB(
-              20, 24, 20, MediaQuery.of(ctx).viewInsets.bottom + 20,
+              20,
+              24,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -503,7 +547,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 // Handle bar
                 Center(
                   child: Container(
-                    width: 40, height: 4,
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(2),
@@ -517,23 +562,37 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [AppTheme.accentGreen.withOpacity(0.3), AppTheme.accentTeal.withOpacity(0.15)],
+                          colors: [
+                            AppTheme.accentGreen.withOpacity(0.3),
+                            AppTheme.accentTeal.withOpacity(0.15),
+                          ],
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(Icons.currency_bitcoin_rounded, color: AppTheme.accentGreen, size: 22),
+                      child: const Icon(
+                        Icons.currency_bitcoin_rounded,
+                        color: AppTheme.accentGreen,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Text(
                       'Kripto (USDT) İle Yükle',
-                      style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Colors.white),
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
                     ),
                   ],
                 ),
                 const SizedBox(height: 16),
                 // Live rate badge
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 12,
+                    vertical: 8,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.white.withOpacity(0.05),
                     borderRadius: BorderRadius.circular(10),
@@ -543,9 +602,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Container(
-                        width: 6, height: 6,
+                        width: 6,
+                        height: 6,
                         decoration: BoxDecoration(
-                          color: liveRateValue != null ? AppTheme.accentGreen : AppTheme.accentOrange,
+                          color: liveRateValue != null
+                              ? AppTheme.accentGreen
+                              : AppTheme.accentOrange,
                           shape: BoxShape.circle,
                         ),
                       ),
@@ -555,7 +617,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             ? 'Güncel Kur: 1 USDT = ₺${liveRateValue!.toStringAsFixed(2)}'
                             : 'Kur yükleniyor...',
                         style: TextStyle(
-                          color: liveRateValue != null ? AppTheme.accentGreen : AppTheme.accentOrange,
+                          color: liveRateValue != null
+                              ? AppTheme.accentGreen
+                              : AppTheme.accentOrange,
                           fontSize: 13,
                           fontWeight: FontWeight.w600,
                         ),
@@ -571,8 +635,13 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 const SizedBox(height: 16),
                 TextField(
                   controller: _amountController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                  ),
                   decoration: InputDecoration(
                     labelText: 'Bakiye Tutarı (₺)',
                     prefixIcon: const Icon(Icons.payments_rounded),
@@ -593,10 +662,14 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   spacing: 8,
                   children: [100, 250, 500, 1000].map((amount) {
                     return ActionChip(
-                      label: Text('₺$amount', style: const TextStyle(fontWeight: FontWeight.w600)),
+                      label: Text(
+                        '₺$amount',
+                        style: const TextStyle(fontWeight: FontWeight.w600),
+                      ),
                       backgroundColor: Colors.white.withOpacity(0.06),
                       side: BorderSide(color: Colors.white.withOpacity(0.1)),
-                      onPressed: () => _amountController.text = amount.toString(),
+                      onPressed: () =>
+                          _amountController.text = amount.toString(),
                     );
                   }).toList(),
                 ),
@@ -619,25 +692,43 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: (liveRateValue == null || isSubmitting) ? null : () async {
-                        if (isSubmitting) return;
-                        setSheetState(() => isSubmitting = true);
-                        await _generateCryptoPayment(ctx, liveRateValue!);
-                        if (ctx.mounted) setSheetState(() => isSubmitting = false);
-                      },
+                      onPressed: (liveRateValue == null || isSubmitting)
+                          ? null
+                          : () async {
+                              if (isSubmitting) return;
+                              setSheetState(() => isSubmitting = true);
+                              await _generateCryptoPayment(ctx, liveRateValue!);
+                              if (ctx.mounted)
+                                setSheetState(() => isSubmitting = false);
+                            },
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
                         disabledBackgroundColor: Colors.transparent,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
                       ),
-                      child: isSubmitting 
-                        ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                        : Text(
-                            liveRateValue == null ? 'Kur Yükleniyor...' : 'Ödeme Talebi Oluştur',
-                            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700, color: Colors.white),
-                          ),
+                      child: isSubmitting
+                          ? const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                color: Colors.white,
+                                strokeWidth: 2,
+                              ),
+                            )
+                          : Text(
+                              liveRateValue == null
+                                  ? 'Kur Yükleniyor...'
+                                  : 'Ödeme Talebi Oluştur',
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -652,20 +743,33 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   /// Binance API'den güncel USDT/TRY kurunu çeker. Başarısız olursa fallback kullanır.
   Future<double> _fetchLiveUsdtRate() async {
     try {
-      final workerRes = await http.get(Uri.parse('${AppConstants.workerBaseUrl}/api/usdt-rate'))
+      final workerRes = await http
+          .get(Uri.parse('${AppConstants.workerBaseUrl}/api/usdt-rate'))
           .timeout(const Duration(seconds: 5));
       if (workerRes.statusCode == 200) {
         final data = Uri.decodeFull(workerRes.body);
-        final rate = double.tryParse(RegExp(r'"rate"\s*:\s*([\d.]+)').firstMatch(data)?.group(1) ?? '');
+        final rate = double.tryParse(
+          RegExp(r'"rate"\s*:\s*([\d.]+)').firstMatch(data)?.group(1) ?? '',
+        );
         if (rate != null && rate > 0) return rate;
       }
     } catch (_) {}
 
     try {
-      final binanceRes = await http.get(Uri.parse('https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY'))
+      final binanceRes = await http
+          .get(
+            Uri.parse(
+              'https://api.binance.com/api/v3/ticker/price?symbol=USDTTRY',
+            ),
+          )
           .timeout(const Duration(seconds: 5));
       if (binanceRes.statusCode == 200) {
-        final rate = double.tryParse(RegExp(r'"price"\s*:\s*"([\d.]+)"').firstMatch(binanceRes.body)?.group(1) ?? '');
+        final rate = double.tryParse(
+          RegExp(
+                r'"price"\s*:\s*"([\d.]+)"',
+              ).firstMatch(binanceRes.body)?.group(1) ??
+              '',
+        );
         if (rate != null && rate > 0) return rate;
       }
     } catch (_) {}
@@ -687,15 +791,21 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
 
     // 1) Güncel kur ile USDT hesapla
     final baseUsdt = amountTry / liveRate;
-    
+
     // 2) Benzersiz tanımlama için rastgele 4 haneli ondalık ekle
     final randomFraction = Random().nextInt(8999) + 1000;
-    final fractionString = (randomFraction / 10000).toStringAsFixed(4).substring(1);
-    final exactAmountUsdt = double.parse(baseUsdt.toInt().toString() + fractionString);
+    final fractionString = (randomFraction / 10000)
+        .toStringAsFixed(4)
+        .substring(1);
+    final exactAmountUsdt = double.parse(
+      baseUsdt.toInt().toString() + fractionString,
+    );
 
     try {
-      await ref.read(databaseServiceProvider).createDepositIntent(user.uid, amountTry, exactAmountUsdt);
-      
+      await ref
+          .read(databaseServiceProvider)
+          .createDepositIntent(user.uid, amountTry, exactAmountUsdt);
+
       _amountController.clear();
       if (ctx.mounted) Navigator.pop(ctx);
 
@@ -704,9 +814,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
       }
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Hata: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Hata: $e')));
       }
     }
   }
@@ -714,7 +824,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
   void _showCryptoInvoiceScreen(double requiredAmountUsdt, double liveRate) {
     const expirationDuration = Duration(hours: 2);
     final expiresAt = DateTime.now().add(expirationDuration);
-    
+
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
@@ -729,15 +839,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
             countdownTimer ??= Timer.periodic(const Duration(seconds: 1), (_) {
               if (ctx.mounted) setSheetState(() {});
             });
-            
+
             final remaining = expiresAt.difference(DateTime.now());
             final isExpired = remaining.isNegative;
             final hours = remaining.inHours.clamp(0, 99);
             final minutes = (remaining.inMinutes % 60).clamp(0, 59);
             final seconds = (remaining.inSeconds % 60).clamp(0, 59);
-            final timerText = '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
-            final timerProgress = isExpired ? 0.0 : remaining.inSeconds / expirationDuration.inSeconds;
-            
+            final timerText =
+                '${hours.toString().padLeft(2, '0')}:${minutes.toString().padLeft(2, '0')}:${seconds.toString().padLeft(2, '0')}';
+            final timerProgress = isExpired
+                ? 0.0
+                : remaining.inSeconds / expirationDuration.inSeconds;
+
             return Container(
               height: MediaQuery.of(ctx).size.height * 0.92,
               decoration: const BoxDecoration(
@@ -762,7 +875,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               color: Colors.white.withOpacity(0.08),
                               shape: BoxShape.circle,
                             ),
-                            child: const Icon(Icons.arrow_back_ios_new_rounded, color: Colors.white, size: 16),
+                            child: const Icon(
+                              Icons.arrow_back_ios_new_rounded,
+                              color: Colors.white,
+                              size: 16,
+                            ),
                           ),
                         ),
                         const Spacer(),
@@ -779,7 +896,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       ],
                     ),
                   ),
-                  
+
                   Expanded(
                     child: SingleChildScrollView(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
@@ -787,7 +904,7 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SizedBox(height: 24),
-                          
+
                           // Amount Section
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.end,
@@ -807,9 +924,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               const SizedBox(width: 8),
                               GestureDetector(
                                 onTap: () {
-                                  Clipboard.setData(ClipboardData(text: requiredAmountUsdt.toStringAsFixed(4)));
+                                  Clipboard.setData(
+                                    ClipboardData(
+                                      text: requiredAmountUsdt.toStringAsFixed(
+                                        4,
+                                      ),
+                                    ),
+                                  );
                                   ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(content: Text('Tutar kopyalandı!')),
+                                    const SnackBar(
+                                      content: Text('Tutar kopyalandı!'),
+                                    ),
                                   );
                                 },
                                 child: Container(
@@ -818,56 +943,82 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                     color: Colors.white.withOpacity(0.08),
                                     borderRadius: BorderRadius.circular(8),
                                   ),
-                                  child: Icon(Icons.copy_rounded, color: Colors.white.withOpacity(0.5), size: 18),
+                                  child: Icon(
+                                    Icons.copy_rounded,
+                                    color: Colors.white.withOpacity(0.5),
+                                    size: 18,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 10),
-                          
+
                           // Network Badge
                           Row(
                             children: [
                               const Text(
                                 'Network · ',
-                                style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w700,
+                                ),
                               ),
                               Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 2,
+                                ),
                                 decoration: BoxDecoration(
-                                  color: const Color(0xFFF0B90B).withOpacity(0.15),
+                                  color: const Color(
+                                    0xFFF0B90B,
+                                  ).withOpacity(0.15),
                                   borderRadius: BorderRadius.circular(6),
                                 ),
                                 child: const Text(
                                   'BSC (BEP20)',
-                                  style: TextStyle(color: Color(0xFFF0B90B), fontSize: 13, fontWeight: FontWeight.w700),
+                                  style: TextStyle(
+                                    color: Color(0xFFF0B90B),
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 12),
-                          
+
                           // Rate info
                           Row(
                             children: [
-                              Icon(Icons.info_outline_rounded, color: Colors.white.withOpacity(0.4), size: 16),
+                              Icon(
+                                Icons.info_outline_rounded,
+                                color: Colors.white.withOpacity(0.4),
+                                size: 16,
+                              ),
                               const SizedBox(width: 6),
                               Text(
                                 'Güncel Kur: 1 USDT = ₺${liveRate.toStringAsFixed(2)}',
-                                style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13),
+                                style: TextStyle(
+                                  color: Colors.white.withOpacity(0.4),
+                                  fontSize: 13,
+                                ),
                               ),
                             ],
                           ),
-                          
+
                           const SizedBox(height: 28),
-                          
+
                           // QR + Address Card
                           Container(
                             padding: const EdgeInsets.all(20),
                             decoration: BoxDecoration(
                               color: const Color(0xFF1A1A2E),
                               borderRadius: BorderRadius.circular(20),
-                              border: Border.all(color: Colors.white.withOpacity(0.06)),
+                              border: Border.all(
+                                color: Colors.white.withOpacity(0.06),
+                              ),
                             ),
                             child: Column(
                               children: [
@@ -892,11 +1043,17 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                     // Address info
                                     Expanded(
                                       child: Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Alıcı Cüzdan Adresi',
-                                            style: TextStyle(color: AppTheme.accentGreen.withOpacity(0.8), fontSize: 13, fontWeight: FontWeight.w500),
+                                            style: TextStyle(
+                                              color: AppTheme.accentGreen
+                                                  .withOpacity(0.8),
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w500,
+                                            ),
                                           ),
                                           const SizedBox(height: 6),
                                           Row(
@@ -904,26 +1061,53 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                               Expanded(
                                                 child: Text(
                                                   AppConstants.masterUsdtWallet,
-                                                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600, fontFamily: 'monospace'),
+                                                  style: const TextStyle(
+                                                    color: Colors.white,
+                                                    fontSize: 13,
+                                                    fontWeight: FontWeight.w600,
+                                                    fontFamily: 'monospace',
+                                                  ),
                                                   maxLines: 2,
-                                                  overflow: TextOverflow.ellipsis,
+                                                  overflow:
+                                                      TextOverflow.ellipsis,
                                                 ),
                                               ),
                                               const SizedBox(width: 8),
                                               GestureDetector(
                                                 onTap: () {
-                                                  Clipboard.setData(const ClipboardData(text: AppConstants.masterUsdtWallet));
-                                                  ScaffoldMessenger.of(context).showSnackBar(
-                                                    const SnackBar(content: Text('Adres kopyalandı!')),
+                                                  Clipboard.setData(
+                                                    const ClipboardData(
+                                                      text: AppConstants
+                                                          .masterUsdtWallet,
+                                                    ),
+                                                  );
+                                                  ScaffoldMessenger.of(
+                                                    context,
+                                                  ).showSnackBar(
+                                                    const SnackBar(
+                                                      content: Text(
+                                                        'Adres kopyalandı!',
+                                                      ),
+                                                    ),
                                                   );
                                                 },
                                                 child: Container(
-                                                  padding: const EdgeInsets.all(6),
-                                                  decoration: BoxDecoration(
-                                                    color: Colors.white.withOpacity(0.08),
-                                                    borderRadius: BorderRadius.circular(8),
+                                                  padding: const EdgeInsets.all(
+                                                    6,
                                                   ),
-                                                  child: const Icon(Icons.copy_rounded, color: Colors.white, size: 16),
+                                                  decoration: BoxDecoration(
+                                                    color: Colors.white
+                                                        .withOpacity(0.08),
+                                                    borderRadius:
+                                                        BorderRadius.circular(
+                                                          8,
+                                                        ),
+                                                  ),
+                                                  child: const Icon(
+                                                    Icons.copy_rounded,
+                                                    color: Colors.white,
+                                                    size: 16,
+                                                  ),
                                                 ),
                                               ),
                                             ],
@@ -931,7 +1115,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                           const SizedBox(height: 10),
                                           Text(
                                             'TAM OLARAK ${requiredAmountUsdt.toStringAsFixed(4)} USDT gönderin.',
-                                            style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 12),
+                                            style: TextStyle(
+                                              color: Colors.white.withOpacity(
+                                                0.4,
+                                              ),
+                                              fontSize: 12,
+                                            ),
                                           ),
                                         ],
                                       ),
@@ -941,47 +1130,66 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               ],
                             ),
                           ),
-                          
+
                           const SizedBox(height: 16),
-                          
+
                           // Timer & Status Row
                           Row(
                             children: [
                               // Expiration Timer
                               Expanded(
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                    horizontal: 14,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF1A1A2E),
                                     borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: Colors.white.withOpacity(0.06)),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.06),
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
                                       SizedBox(
-                                        width: 36, height: 36,
+                                        width: 36,
+                                        height: 36,
                                         child: CircularProgressIndicator(
                                           value: timerProgress,
                                           strokeWidth: 3,
-                                          backgroundColor: Colors.white.withOpacity(0.08),
-                                          valueColor: AlwaysStoppedAnimation<Color>(
-                                            isExpired ? AppTheme.accentRed : AppTheme.accentGreen,
-                                          ),
+                                          backgroundColor: Colors.white
+                                              .withOpacity(0.08),
+                                          valueColor:
+                                              AlwaysStoppedAnimation<Color>(
+                                                isExpired
+                                                    ? AppTheme.accentRed
+                                                    : AppTheme.accentGreen,
+                                              ),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
                                       Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           const Text(
                                             'Kalan Süre',
-                                            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                           const SizedBox(height: 2),
                                           Text(
-                                            isExpired ? 'SÜRESİ DOLDU' : timerText,
+                                            isExpired
+                                                ? 'SÜRESİ DOLDU'
+                                                : timerText,
                                             style: TextStyle(
-                                              color: isExpired ? AppTheme.accentRed : AppTheme.accentGreen,
+                                              color: isExpired
+                                                  ? AppTheme.accentRed
+                                                  : AppTheme.accentGreen,
                                               fontSize: 15,
                                               fontWeight: FontWeight.w800,
                                               fontFamily: 'monospace',
@@ -997,30 +1205,45 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               // Confirmations
                               Expanded(
                                 child: Container(
-                                  padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 16,
+                                    horizontal: 14,
+                                  ),
                                   decoration: BoxDecoration(
                                     color: const Color(0xFF1A1A2E),
                                     borderRadius: BorderRadius.circular(16),
-                                    border: Border.all(color: Colors.white.withOpacity(0.06)),
+                                    border: Border.all(
+                                      color: Colors.white.withOpacity(0.06),
+                                    ),
                                   ),
                                   child: Row(
                                     children: [
                                       SizedBox(
-                                        width: 36, height: 36,
+                                        width: 36,
+                                        height: 36,
                                         child: CircularProgressIndicator(
                                           value: 0,
                                           strokeWidth: 3,
-                                          backgroundColor: Colors.white.withOpacity(0.08),
-                                          valueColor: const AlwaysStoppedAnimation<Color>(AppTheme.accentGreen),
+                                          backgroundColor: Colors.white
+                                              .withOpacity(0.08),
+                                          valueColor:
+                                              const AlwaysStoppedAnimation<
+                                                Color
+                                              >(AppTheme.accentGreen),
                                         ),
                                       ),
                                       const SizedBox(width: 12),
                                       const Column(
-                                        crossAxisAlignment: CrossAxisAlignment.start,
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
                                         children: [
                                           Text(
                                             'Durum',
-                                            style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600),
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 13,
+                                              fontWeight: FontWeight.w600,
+                                            ),
                                           ),
                                           SizedBox(height: 2),
                                           Text(
@@ -1039,33 +1262,43 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                               ),
                             ],
                           ),
-                          
+
                           const SizedBox(height: 16),
-                          
+
                           // Warning
                           Container(
                             padding: const EdgeInsets.all(14),
                             decoration: BoxDecoration(
                               color: AppTheme.accentRed.withOpacity(0.08),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppTheme.accentRed.withOpacity(0.15)),
+                              border: Border.all(
+                                color: AppTheme.accentRed.withOpacity(0.15),
+                              ),
                             ),
                             child: Row(
                               children: [
-                                const Icon(Icons.warning_amber_rounded, color: AppTheme.accentRed, size: 20),
+                                const Icon(
+                                  Icons.warning_amber_rounded,
+                                  color: AppTheme.accentRed,
+                                  size: 20,
+                                ),
                                 const SizedBox(width: 10),
                                 Expanded(
                                   child: Text(
                                     'Yalnızca BSC (BEP20) ağı üzerinden ödeme yapınız. Eksik veya fazla tutar göndermeyin.',
-                                    style: TextStyle(color: Colors.white.withOpacity(0.7), fontSize: 12, height: 1.4),
+                                    style: TextStyle(
+                                      color: Colors.white.withOpacity(0.7),
+                                      fontSize: 12,
+                                      height: 1.4,
+                                    ),
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          
+
                           const SizedBox(height: 16),
-                          
+
                           // Listening indicator
                           Container(
                             padding: const EdgeInsets.all(14),
@@ -1073,29 +1306,38 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                             decoration: BoxDecoration(
                               color: AppTheme.accentGreen.withOpacity(0.06),
                               borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: AppTheme.accentGreen.withOpacity(0.15)),
+                              border: Border.all(
+                                color: AppTheme.accentGreen.withOpacity(0.15),
+                              ),
                             ),
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 SizedBox(
-                                  width: 14, height: 14,
+                                  width: 14,
+                                  height: 14,
                                   child: CircularProgressIndicator(
                                     strokeWidth: 2,
-                                    color: AppTheme.accentGreen.withOpacity(0.8),
+                                    color: AppTheme.accentGreen.withOpacity(
+                                      0.8,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 10),
                                 const Text(
                                   'Blockchain Ağı Dinleniyor...',
-                                  style: TextStyle(color: AppTheme.accentGreen, fontWeight: FontWeight.w700, fontSize: 13),
+                                  style: TextStyle(
+                                    color: AppTheme.accentGreen,
+                                    fontWeight: FontWeight.w700,
+                                    fontSize: 13,
+                                  ),
                                 ),
                               ],
                             ),
                           ),
-                          
+
                           const SizedBox(height: 24),
-                          
+
                           // Close Button
                           SizedBox(
                             width: double.infinity,
@@ -1106,12 +1348,20 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                 Navigator.pop(ctx);
                               },
                               style: OutlinedButton.styleFrom(
-                                side: BorderSide(color: Colors.white.withOpacity(0.15)),
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                                side: BorderSide(
+                                  color: Colors.white.withOpacity(0.15),
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(14),
+                                ),
                               ),
                               child: const Text(
                                 'Kapat (Ödeme Yaptım)',
-                                style: TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.w600),
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w600,
+                                ),
                               ),
                             ),
                           ),
@@ -1154,13 +1404,16 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
           }
 
           final enteredAmount = double.tryParse(withdrawController.text) ?? 0;
-          final estimatedUsdt = liveRateValue != null && enteredAmount > 0 
-              ? (enteredAmount / liveRateValue!).toStringAsFixed(2) 
+          final estimatedUsdt = liveRateValue != null && enteredAmount > 0
+              ? (enteredAmount / liveRateValue!).toStringAsFixed(2)
               : '0.00';
 
           return Padding(
             padding: EdgeInsets.fromLTRB(
-              20, 24, 20, MediaQuery.of(ctx).viewInsets.bottom + 20,
+              20,
+              24,
+              20,
+              MediaQuery.of(ctx).viewInsets.bottom + 20,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
@@ -1169,7 +1422,8 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 // Handle bar
                 Center(
                   child: Container(
-                    width: 40, height: 4,
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
                       color: Colors.white.withOpacity(0.2),
                       borderRadius: BorderRadius.circular(2),
@@ -1183,11 +1437,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       padding: const EdgeInsets.all(10),
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
-                          colors: [AppTheme.accentPurple.withOpacity(0.3), AppTheme.accentBlue.withOpacity(0.15)],
+                          colors: [
+                            AppTheme.accentPurple.withOpacity(0.3),
+                            AppTheme.accentBlue.withOpacity(0.15),
+                          ],
                         ),
                         borderRadius: BorderRadius.circular(14),
                       ),
-                      child: const Icon(Icons.account_balance_wallet_rounded, color: AppTheme.accentPurple, size: 22),
+                      child: const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: AppTheme.accentPurple,
+                        size: 22,
+                      ),
                     ),
                     const SizedBox(width: 12),
                     const Text(
@@ -1214,17 +1475,43 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Kullanılabilir Bakiye', style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13)),
+                          Text(
+                            'Kullanılabilir Bakiye',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.5),
+                              fontSize: 13,
+                            ),
+                          ),
                           const SizedBox(height: 4),
-                          Text('₺${balance.toStringAsFixed(2)}', style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                          Text(
+                            '₺${balance.toStringAsFixed(2)}',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
                         ],
                       ),
                       Column(
                         crossAxisAlignment: CrossAxisAlignment.end,
                         children: [
-                          Text('Minimum Çekim', style: TextStyle(color: Colors.white.withOpacity(0.5), fontSize: 13)),
+                          Text(
+                            'Minimum Çekim',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.5),
+                              fontSize: 13,
+                            ),
+                          ),
                           const SizedBox(height: 4),
-                          Text('₺${AppConstants.minWithdrawTry.toStringAsFixed(0)}', style: TextStyle(color: Colors.white.withOpacity(0.8), fontSize: 16, fontWeight: FontWeight.w600)),
+                          Text(
+                            '₺${AppConstants.minWithdrawTry.toStringAsFixed(0)}',
+                            style: TextStyle(
+                              color: Colors.white.withOpacity(0.8),
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ],
                       ),
                     ],
@@ -1234,11 +1521,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   const SizedBox(height: 12),
                   Row(
                     children: [
-                      Icon(Icons.info_outline_rounded, color: Colors.white.withOpacity(0.4), size: 16),
+                      Icon(
+                        Icons.info_outline_rounded,
+                        color: Colors.white.withOpacity(0.4),
+                        size: 16,
+                      ),
                       const SizedBox(width: 6),
                       Text(
                         'Güncel Kur: 1 USDT = ₺${liveRateValue!.toStringAsFixed(2)}',
-                        style: TextStyle(color: Colors.white.withOpacity(0.4), fontSize: 13),
+                        style: TextStyle(
+                          color: Colors.white.withOpacity(0.4),
+                          fontSize: 13,
+                        ),
                       ),
                     ],
                   ),
@@ -1246,15 +1540,26 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                 const SizedBox(height: 20),
                 TextField(
                   controller: withdrawController,
-                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                  style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: Colors.white),
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white,
+                  ),
                   onChanged: (val) {
-                    setSheetState(() {}); // Trigger rebuild to update estimated USDT
+                    setSheetState(
+                      () {},
+                    ); // Trigger rebuild to update estimated USDT
                   },
                   decoration: InputDecoration(
                     labelText: 'Çekilecek Tutar (₺)',
                     labelStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                    prefixIcon: const Icon(Icons.currency_lira_rounded, color: Colors.white70),
+                    prefixIcon: const Icon(
+                      Icons.currency_lira_rounded,
+                      color: Colors.white70,
+                    ),
                     suffixIcon: Padding(
                       padding: const EdgeInsets.only(right: 16),
                       child: Column(
@@ -1262,7 +1567,11 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                         children: [
                           Text(
                             '~ $estimatedUsdt USDT',
-                            style: TextStyle(color: AppTheme.accentGreen.withOpacity(0.8), fontWeight: FontWeight.bold, fontSize: 14),
+                            style: TextStyle(
+                              color: AppTheme.accentGreen.withOpacity(0.8),
+                              fontWeight: FontWeight.bold,
+                              fontSize: 14,
+                            ),
                           ),
                         ],
                       ),
@@ -1275,7 +1584,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.accentPurple),
+                      borderSide: const BorderSide(
+                        color: AppTheme.accentPurple,
+                      ),
                     ),
                   ),
                 ),
@@ -1286,7 +1597,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                   decoration: InputDecoration(
                     labelText: 'Binance USDT (BEP20) Adresiniz',
                     labelStyle: TextStyle(color: Colors.white.withOpacity(0.6)),
-                    prefixIcon: const Icon(Icons.wallet_rounded, color: Colors.white70),
+                    prefixIcon: const Icon(
+                      Icons.wallet_rounded,
+                      color: Colors.white70,
+                    ),
                     filled: true,
                     fillColor: Colors.white.withOpacity(0.04),
                     border: OutlineInputBorder(
@@ -1295,7 +1609,9 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                     ),
                     focusedBorder: OutlineInputBorder(
                       borderRadius: BorderRadius.circular(14),
-                      borderSide: const BorderSide(color: AppTheme.accentPurple),
+                      borderSide: const BorderSide(
+                        color: AppTheme.accentPurple,
+                      ),
                     ),
                   ),
                 ),
@@ -1306,11 +1622,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                       child: OutlinedButton(
                         onPressed: () => Navigator.pop(ctx),
                         style: OutlinedButton.styleFrom(
-                          side: BorderSide(color: Colors.white.withOpacity(0.15)),
+                          side: BorderSide(
+                            color: Colors.white.withOpacity(0.15),
+                          ),
                           padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
                         ),
-                        child: const Text('İptal', style: TextStyle(color: Colors.white)),
+                        child: const Text(
+                          'İptal',
+                          style: TextStyle(color: Colors.white),
+                        ),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -1331,85 +1654,130 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                           ],
                         ),
                         child: ElevatedButton(
-                          onPressed: (liveRateValue == null || isSubmitting) ? null : () async {
-                            if (isSubmitting) return;
-                            setSheetState(() => isSubmitting = true);
-                            
-                            final amount = double.tryParse(withdrawController.text);
-                            final address = walletController.text.trim();
-                            
-                            if (amount == null || amount <= 0 || amount > balance) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Geçersiz veya yetersiz tutar girdiniz.')),
-                              );
-                              setSheetState(() => isSubmitting = false);
-                              return;
-                            }
-                            
-                            if (amount < AppConstants.minWithdrawTry) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text('Minimum çekim tutarı ₺${AppConstants.minWithdrawTry.toStringAsFixed(0)} olmalıdır.')),
-                              );
-                              setSheetState(() => isSubmitting = false);
-                              return;
-                            }
-                            
-                            if (address.isEmpty || !address.startsWith('0x') || address.length < 40) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Geçerli bir BSC (BEP20) cüzdan adresi giriniz.')),
-                              );
-                              setSheetState(() => isSubmitting = false);
-                              return;
-                            }
-                            
-                            final user = FirebaseAuth.instance.currentUser;
-                            if (user != null) {
-                              try {
-                                await ref.read(databaseServiceProvider).createWithdrawRequest(user.uid, amount, address);
-                                
-                                try {
-                                  await EmailService.sendWithdrawalNotification(
-                                    userEmail: user.email ?? 'Bilinmeyen E-posta',
-                                    amountTry: amount,
-                                    bep20Address: address,
-                                  );
-                                } catch (emailErr) {
-                                  debugPrint('Mail gonderim hatasi (Kritik Degil): $emailErr');
-                                }
+                          onPressed: (liveRateValue == null || isSubmitting)
+                              ? null
+                              : () async {
+                                  if (isSubmitting) return;
+                                  setSheetState(() => isSubmitting = true);
 
-                                if (ctx.mounted) Navigator.pop(ctx); // Popup'ı işlem bitince kapat
+                                  final amount = double.tryParse(
+                                    withdrawController.text,
+                                  );
+                                  final address = walletController.text.trim();
 
-                                if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text('✅ Çekim talebiniz başarıyla oluşturuldu!'),
-                                      backgroundColor: AppTheme.accentGreen,
-                                    ),
-                                  );
-                                }
-                              } catch (e) {
-                                 if (mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    SnackBar(content: Text('Hata oluştu: $e')),
-                                  );
-                                }
-                              }
-                            }
-                            if (ctx.mounted) setSheetState(() => isSubmitting = false);
-                          },
+                                  if (amount == null ||
+                                      amount <= 0 ||
+                                      amount > balance) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Geçersiz veya yetersiz tutar girdiniz.',
+                                        ),
+                                      ),
+                                    );
+                                    setSheetState(() => isSubmitting = false);
+                                    return;
+                                  }
+
+                                  if (amount < AppConstants.minWithdrawTry) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      SnackBar(
+                                        content: Text(
+                                          'Minimum çekim tutarı ₺${AppConstants.minWithdrawTry.toStringAsFixed(0)} olmalıdır.',
+                                        ),
+                                      ),
+                                    );
+                                    setSheetState(() => isSubmitting = false);
+                                    return;
+                                  }
+
+                                  if (address.isEmpty ||
+                                      !address.startsWith('0x') ||
+                                      address.length < 40) {
+                                    ScaffoldMessenger.of(context).showSnackBar(
+                                      const SnackBar(
+                                        content: Text(
+                                          'Geçerli bir BSC (BEP20) cüzdan adresi giriniz.',
+                                        ),
+                                      ),
+                                    );
+                                    setSheetState(() => isSubmitting = false);
+                                    return;
+                                  }
+
+                                  final user =
+                                      FirebaseAuth.instance.currentUser;
+                                  if (user != null) {
+                                    try {
+                                      await ref
+                                          .read(databaseServiceProvider)
+                                          .createWithdrawRequest(
+                                            user.uid,
+                                            amount,
+                                            address,
+                                          );
+
+                                      if (ctx.mounted)
+                                        Navigator.pop(
+                                          ctx,
+                                        ); // Popup'ı işlem bitince kapat
+
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          const SnackBar(
+                                            content: Text(
+                                              '✅ Çekim talebiniz başarıyla oluşturuldu!',
+                                            ),
+                                            backgroundColor:
+                                                AppTheme.accentGreen,
+                                          ),
+                                        );
+                                      }
+                                    } catch (e) {
+                                      if (mounted) {
+                                        ScaffoldMessenger.of(
+                                          context,
+                                        ).showSnackBar(
+                                          SnackBar(
+                                            content: Text('Hata oluştu: $e'),
+                                          ),
+                                        );
+                                      }
+                                    }
+                                  }
+                                  if (ctx.mounted)
+                                    setSheetState(() => isSubmitting = false);
+                                },
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Colors.transparent,
                             shadowColor: Colors.transparent,
                             disabledBackgroundColor: Colors.transparent,
                             padding: const EdgeInsets.symmetric(vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(14),
+                            ),
                           ),
                           child: isSubmitting
-                            ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                            : Text(
-                                liveRateValue == null ? 'Kur Yükleniyor...' : 'Talebi Onayla',
-                                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white),
-                              ),
+                              ? const SizedBox(
+                                  width: 20,
+                                  height: 20,
+                                  child: CircularProgressIndicator(
+                                    color: Colors.white,
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : Text(
+                                  liveRateValue == null
+                                      ? 'Kur Yükleniyor...'
+                                      : 'Talebi Onayla',
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.bold,
+                                    color: Colors.white,
+                                  ),
+                                ),
                         ),
                       ),
                     ),

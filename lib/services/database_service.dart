@@ -4,6 +4,7 @@ import '../models/listing_model.dart';
 import '../models/review_model.dart';
 import '../models/user_model.dart';
 import '../models/notification_model.dart';
+import '../models/withdrawal_request_model.dart';
 import '../core/constants.dart';
 
 import 'package:http/http.dart' as http;
@@ -16,8 +17,14 @@ class DatabaseService {
   // ============ CRYPTO DEPOSITS ============
 
   Future<void> createDepositIntent(
-      String userId, double amountTry, double exactAmountUsdt) async {
-    final intentRef = _db.ref().child(AppConstants.depositIntentsCollection).push();
+    String userId,
+    double amountTry,
+    double exactAmountUsdt,
+  ) async {
+    final intentRef = _db
+        .ref()
+        .child(AppConstants.depositIntentsCollection)
+        .push();
     final txRef = _db.ref().child(AppConstants.transactionsCollection).push();
 
     await intentRef.set({
@@ -28,11 +35,16 @@ class DatabaseService {
       'createdAt': ServerValue.timestamp,
       'txId': txRef.key, // Worker onaylayinca bu islemi de Tamamlandi yapacak
     });
-    
+
     // Add a WalletTransaction for history (Pending Deposit)
-    final userSnap = await _db.ref().child(AppConstants.usersCollection).child(userId).child('walletBalance').get();
+    final userSnap = await _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(userId)
+        .child('walletBalance')
+        .get();
     final currentBalance = (userSnap.value as num?)?.toDouble() ?? 0.0;
-    
+
     await txRef.set({
       'userId': userId,
       'amount': amountTry,
@@ -45,10 +57,13 @@ class DatabaseService {
   }
 
   Future<void> createWithdrawRequest(
-      String userId, double amountTry, String bep20Address) async {
+    String userId,
+    double amountTry,
+    String bep20Address,
+  ) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw Exception("Oturum bulunamadı");
-    
+
     final idToken = await user.getIdToken();
     try {
       final response = await http.post(
@@ -57,10 +72,7 @@ class DatabaseService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $idToken',
         },
-        body: jsonEncode({
-          'amount': amountTry,
-          'address': bep20Address,
-        }),
+        body: jsonEncode({'amount': amountTry, 'address': bep20Address}),
       );
 
       final respData = jsonDecode(response.body);
@@ -73,18 +85,81 @@ class DatabaseService {
     }
   }
 
+  Stream<List<WithdrawalRequestModel>> getWithdrawalRequests() {
+    return _db
+        .ref()
+        .child(AppConstants.withdrawRequestsCollection)
+        .onValue
+        .asyncMap((event) async {
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final usersSnapshot = await _db
+              .ref()
+              .child(AppConstants.usersCollection)
+              .get();
+          final users = usersSnapshot.value as Map<dynamic, dynamic>? ?? {};
+
+          final items = data.entries.map((entry) {
+            final requestData = entry.value as Map<dynamic, dynamic>;
+            final userId = requestData['userId']?.toString() ?? '';
+            final userData = users[userId] is Map
+                ? users[userId] as Map<dynamic, dynamic>
+                : null;
+            return WithdrawalRequestModel.fromRTDB(
+              entry.key.toString(),
+              requestData,
+              userData: userData,
+            );
+          }).toList();
+
+          items.sort((a, b) {
+            if (a.isPending != b.isPending) return a.isPending ? -1 : 1;
+            return b.createdAt.compareTo(a.createdAt);
+          });
+          return items;
+        });
+  }
+
+  Future<void> completeWithdrawalRequest(String requestId) async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception("Oturum bulunamadı");
+
+    final idToken = await user.getIdToken();
+    try {
+      final response = await http.post(
+        Uri.parse(
+          '${AppConstants.workerBaseUrl}/api/admin/complete-withdrawal',
+        ),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+        body: jsonEncode({'requestId': requestId}),
+      );
+
+      final respData = jsonDecode(response.body);
+      if (response.statusCode != 200 || respData['success'] != true) {
+        throw Exception(respData['error'] ?? 'Bilinmeyen sunucu hatası');
+      }
+    } catch (e) {
+      throw Exception('Çekim tamamlanamadı: $e');
+    }
+  }
+
   // ============ LISTINGS ============
 
   Future<String> createListing(ListingModel listing) async {
     final ref = _db.ref().child(AppConstants.listingsCollection).push();
     await ref.set(listing.toMap());
-    
+
     // Increment owner's listing count
-    final userRef = _db.ref().child(AppConstants.usersCollection).child(listing.ownerId);
+    final userRef = _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(listing.ownerId);
     final userSnapshot = await userRef.child('createdListings').get();
     final currentCount = (userSnapshot.value as int?) ?? 0;
     await userRef.update({'createdListings': currentCount + 1});
-    
+
     return ref.key!;
   }
 
@@ -96,13 +171,18 @@ class DatabaseService {
         .equalTo(ListingStatus.active.name)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => ListingModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => ListingModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   Stream<List<ListingModel>> getListingsByOwner(String ownerId) {
@@ -113,21 +193,33 @@ class DatabaseService {
         .equalTo(ownerId)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => ListingModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => ListingModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   Future<ListingModel?> getListing(String listingId) async {
-    final snapshot = await _db.ref().child(AppConstants.listingsCollection).child(listingId).get();
+    final snapshot = await _db
+        .ref()
+        .child(AppConstants.listingsCollection)
+        .child(listingId)
+        .get();
     if (snapshot.exists && snapshot.value != null) {
       final data = snapshot.value;
       if (data is Map) {
-        return ListingModel.fromRTDB(snapshot.key!, data as Map<dynamic, dynamic>);
+        return ListingModel.fromRTDB(
+          snapshot.key!,
+          data as Map<dynamic, dynamic>,
+        );
       }
     }
     return null;
@@ -135,11 +227,15 @@ class DatabaseService {
 
   Stream<ListingModel?> getListingStream(String listingId) async* {
     debugPrint('getListingStream called for listingId: $listingId');
-    
+
     // Web üzerinde aktif bir 'listings' query'si varken doğrudan child'a onValue atıldığında
     // ilk event'in takılma (gelmeme) sorununu aşmak için önce get() ile ilk veriyi yolluyoruz.
     try {
-      final snap = await _db.ref().child(AppConstants.listingsCollection).child(listingId).get();
+      final snap = await _db
+          .ref()
+          .child(AppConstants.listingsCollection)
+          .child(listingId)
+          .get();
       if (snap.exists && snap.value != null) {
         final data = snap.value;
         if (data is Map) {
@@ -154,27 +250,46 @@ class DatabaseService {
     }
 
     // Gerçek zamanlı güncellemeler için onValue dinlemesini ekle
-    yield* _db.ref().child(AppConstants.listingsCollection).child(listingId).onValue.map((event) {
-      debugPrint('getListingStream event received. exists: ${event.snapshot.exists}');
-      try {
-        if (event.snapshot.exists && event.snapshot.value != null) {
-          final data = event.snapshot.value;
-          if (data is Map) {
-            return ListingModel.fromRTDB(event.snapshot.key!, data as Map<dynamic, dynamic>);
-          } else {
-            debugPrint('getListingStream error: data is not a Map. It is ${data.runtimeType}');
+    yield* _db
+        .ref()
+        .child(AppConstants.listingsCollection)
+        .child(listingId)
+        .onValue
+        .map((event) {
+          debugPrint(
+            'getListingStream event received. exists: ${event.snapshot.exists}',
+          );
+          try {
+            if (event.snapshot.exists && event.snapshot.value != null) {
+              final data = event.snapshot.value;
+              if (data is Map) {
+                return ListingModel.fromRTDB(
+                  event.snapshot.key!,
+                  data as Map<dynamic, dynamic>,
+                );
+              } else {
+                debugPrint(
+                  'getListingStream error: data is not a Map. It is ${data.runtimeType}',
+                );
+              }
+            }
+            return null;
+          } catch (e, stack) {
+            debugPrint('getListingStream mapping error: $e\n$stack');
+            throw Exception('İlan verisi işlenemedi: $e');
           }
-        }
-        return null;
-      } catch (e, stack) {
-        debugPrint('getListingStream mapping error: $e\n$stack');
-        throw Exception('İlan verisi işlenemedi: $e');
-      }
-    });
+        });
   }
 
-  Future<void> updateListing(String listingId, Map<String, dynamic> data) async {
-    await _db.ref().child(AppConstants.listingsCollection).child(listingId).update(data);
+  Future<void> updateListing(
+    String listingId,
+    Map<String, dynamic> data,
+  ) async {
+    await _db
+        .ref()
+        .child(AppConstants.listingsCollection)
+        .child(listingId)
+        .update(data);
   }
 
   Future<void> stopListing(ListingModel listing, UserModel owner) async {
@@ -207,14 +322,17 @@ class DatabaseService {
       await sendNotification(
         userId: rId,
         title: 'İlan İptal Edildi',
-        message: 'Görev aldığınız bir ilan sahibi tarafından durduruldu. Teslim ettiğiniz kanıtlar incelenecektir.',
+        message:
+            'Görev aldığınız bir ilan sahibi tarafından durduruldu. Teslim ettiğiniz kanıtlar incelenecektir.',
         type: NotificationType.listingCancelled,
         relatedId: listing.id,
       );
     }
 
     // 2. Calculate remaining budget to refund
-    final remainingReviews = (listing.requestedReviews - listing.completedReviews - pendingCount).toInt();
+    final remainingReviews =
+        (listing.requestedReviews - listing.completedReviews - pendingCount)
+            .toInt();
     if (remainingReviews > 0) {
       final perCost = listing.totalCost / listing.requestedReviews;
       final refundAmount = remainingReviews * perCost;
@@ -222,7 +340,7 @@ class DatabaseService {
       // 3. Update wallet and escrow
       final newWallet = owner.walletBalance + refundAmount;
       final newEscrow = owner.escrowBalance - refundAmount;
-      
+
       await updateUserBalance(owner.uid, newWallet);
       await updateUserEscrow(owner.uid, newEscrow);
 
@@ -241,10 +359,14 @@ class DatabaseService {
 
     // 5. Update listing status and target
     final newTarget = listing.completedReviews + pendingCount;
-    await _db.ref().child(AppConstants.listingsCollection).child(listing.id).update({
-      'status': ListingStatus.cancelled.name,
-      'requestedReviews': newTarget > 0 ? newTarget : 0,
-    });
+    await _db
+        .ref()
+        .child(AppConstants.listingsCollection)
+        .child(listing.id)
+        .update({
+          'status': ListingStatus.cancelled.name,
+          'requestedReviews': newTarget > 0 ? newTarget : 0,
+        });
   }
 
   Stream<List<ListingModel>> getListingsByPlatform(ReviewPlatform platform) {
@@ -255,14 +377,19 @@ class DatabaseService {
         .equalTo(platform.name)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => ListingModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .where((element) => element.status == ListingStatus.active)
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => ListingModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .where((element) => element.status == ListingStatus.active)
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   // ============ REVIEWS ============
@@ -283,7 +410,12 @@ class DatabaseService {
 
     final data = snapshot.value as Map<dynamic, dynamic>? ?? {};
     final items = data.entries
-        .map((e) => ReviewModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
+        .map(
+          (e) => ReviewModel.fromRTDB(
+            e.key.toString(),
+            e.value as Map<dynamic, dynamic>,
+          ),
+        )
         .toList();
     items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
     return items;
@@ -297,13 +429,18 @@ class DatabaseService {
         .equalTo(listingId)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => ReviewModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => ReviewModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   Stream<List<ReviewModel>> getReviewsByReviewer(String reviewerId) {
@@ -314,17 +451,22 @@ class DatabaseService {
         .equalTo(reviewerId)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => ReviewModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => ReviewModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   Stream<List<ReviewModel>> getPendingReviewsForOwner(String ownerId) {
-    // RTDB doesn't query multiple fields effectively without compound keys. 
+    // RTDB doesn't query multiple fields effectively without compound keys.
     // We will query listingOwnerId and do local filtering for 'status' == 'submitted'
     return _db
         .ref()
@@ -333,32 +475,46 @@ class DatabaseService {
         .equalTo(ownerId)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => ReviewModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .where((e) => e.status == ReviewStatus.submitted)
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => ReviewModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .where((e) => e.status == ReviewStatus.submitted)
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   Future<void> updateReview(String reviewId, Map<String, dynamic> data) async {
-    await _db.ref().child(AppConstants.reviewsCollection).child(reviewId).update(data);
+    await _db
+        .ref()
+        .child(AppConstants.reviewsCollection)
+        .child(reviewId)
+        .update(data);
   }
 
   Future<void> submitReview(ReviewModel review, String screenshotUrl) async {
-    await _db.ref().child(AppConstants.reviewsCollection).child(review.id).update({
-      'screenshotUrl': screenshotUrl,
-      'status': ReviewStatus.submitted.name,
-      'submittedAt': DateTime.now().millisecondsSinceEpoch,
-    });
+    await _db
+        .ref()
+        .child(AppConstants.reviewsCollection)
+        .child(review.id)
+        .update({
+          'screenshotUrl': screenshotUrl,
+          'status': ReviewStatus.submitted.name,
+          'submittedAt': DateTime.now().millisecondsSinceEpoch,
+        });
 
     // İlan sahibine bildirim gönder
     await sendNotification(
       userId: review.listingOwnerId,
       title: 'Yeni Kanıt Yüklendi!',
-      message: '${review.reviewerName} az önce görev kanıtı yükledi, onayını bekliyor.',
+      message:
+          '${review.reviewerName} az önce görev kanıtı yükledi, onayını bekliyor.',
       type: NotificationType.reviewSubmitted,
       relatedId: review.listingId,
     );
@@ -376,9 +532,7 @@ class DatabaseService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $idToken',
         },
-        body: jsonEncode({
-          'reviewId': review.id,
-        }),
+        body: jsonEncode({'reviewId': review.id}),
       );
 
       final respData = jsonDecode(response.body);
@@ -402,10 +556,7 @@ class DatabaseService {
           'Content-Type': 'application/json',
           'Authorization': 'Bearer $idToken',
         },
-        body: jsonEncode({
-          'reviewId': review.id,
-          'reason': reason,
-        }),
+        body: jsonEncode({'reviewId': review.id, 'reason': reason}),
       );
 
       final respData = jsonDecode(response.body);
@@ -418,7 +569,11 @@ class DatabaseService {
   }
 
   Future<void> deleteReview(String reviewId) async {
-    await _db.ref().child(AppConstants.reviewsCollection).child(reviewId).remove();
+    await _db
+        .ref()
+        .child(AppConstants.reviewsCollection)
+        .child(reviewId)
+        .remove();
   }
 
   Future<bool> hasReviewedListing(String reviewerId, String listingId) async {
@@ -428,10 +583,10 @@ class DatabaseService {
         .orderByChild('reviewerId')
         .equalTo(reviewerId)
         .once();
-    
+
     final data = snapshot.snapshot.value as Map<dynamic, dynamic>? ?? {};
     final reviews = data.values.map((e) => e as Map<dynamic, dynamic>).toList();
-    
+
     for (final rev in reviews) {
       if (rev['listingId'] == listingId) return true;
     }
@@ -453,13 +608,18 @@ class DatabaseService {
         .equalTo(userId)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => WalletTransaction.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => WalletTransaction.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .toList();
+          items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+          return items;
+        });
   }
 
   Future<void> updateUserBalance(String userId, double newBalance) async {
@@ -478,29 +638,33 @@ class DatabaseService {
     final ref = _db.ref().child(AppConstants.usersCollection).child(userId);
     final snapshot = await ref.child('trustScore').get();
     final currentScore = (snapshot.value as int?) ?? 0;
-    
-    await ref.update({
-      'trustScore': currentScore + delta,
-    });
+
+    await ref.update({'trustScore': currentScore + delta});
   }
 
   Future<void> incrementCompletedReviews(String userId) async {
     final ref = _db.ref().child(AppConstants.usersCollection).child(userId);
     final snapshot = await ref.child('completedReviews').get();
     final count = (snapshot.value as int?) ?? 0;
-    
-    await ref.update({
-      'completedReviews': count + 1,
-    });
+
+    await ref.update({'completedReviews': count + 1});
   }
 
   Stream<UserModel?> getUserStream(String userId) {
-    return _db.ref().child(AppConstants.usersCollection).child(userId).onValue.map((event) {
-      if (event.snapshot.exists) {
-        return UserModel.fromRTDB(event.snapshot.key!, event.snapshot.value as Map<dynamic, dynamic>);
-      }
-      return null;
-    });
+    return _db
+        .ref()
+        .child(AppConstants.usersCollection)
+        .child(userId)
+        .onValue
+        .map((event) {
+          if (event.snapshot.exists) {
+            return UserModel.fromRTDB(
+              event.snapshot.key!,
+              event.snapshot.value as Map<dynamic, dynamic>,
+            );
+          }
+          return null;
+        });
   }
 
   // ============ NOTIFICATIONS ============
@@ -533,13 +697,20 @@ class DatabaseService {
         .equalTo(userId)
         .onValue
         .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map((e) => NotificationModel.fromRTDB(e.key.toString(), e.value as Map<dynamic, dynamic>))
-          .toList();
-      items.sort((a, b) => b.createdAt.compareTo(a.createdAt)); // Yeni olan en üstte
-      return items;
-    });
+          final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+          final items = data.entries
+              .map(
+                (e) => NotificationModel.fromRTDB(
+                  e.key.toString(),
+                  e.value as Map<dynamic, dynamic>,
+                ),
+              )
+              .toList();
+          items.sort(
+            (a, b) => b.createdAt.compareTo(a.createdAt),
+          ); // Yeni olan en üstte
+          return items;
+        });
   }
 
   Future<void> markNotificationAsRead(String notificationId) async {

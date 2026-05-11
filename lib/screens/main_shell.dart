@@ -1,9 +1,11 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../core/theme/app_theme.dart';
+import '../providers/providers.dart';
 
-class MainShell extends StatelessWidget {
+class MainShell extends ConsumerWidget {
   final Widget child;
   const MainShell({super.key, required this.child});
 
@@ -12,17 +14,19 @@ class MainShell extends StatelessWidget {
     if (location == '/') return 0;
     if (location == '/dashboard') return 1;
     if (location == '/wallet') return 2;
+    if (location == '/admin') return 3;
     return 0;
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final index = _currentIndex(context);
-    
+    final isAdmin = ref.watch(isAdminProvider);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final isDesktop = constraints.maxWidth > 800;
-        
+
         if (isDesktop) {
           return Scaffold(
             body: Row(
@@ -77,6 +81,13 @@ class MainShell extends StatelessWidget {
                         isSelected: index == 2,
                         onTap: () => context.go('/wallet'),
                       ),
+                      if (isAdmin)
+                        _DesktopNavItem(
+                          icon: Icons.admin_panel_settings_rounded,
+                          label: 'Admin',
+                          isSelected: index == 3,
+                          onTap: () => context.go('/admin'),
+                        ),
                     ],
                   ),
                 ),
@@ -112,14 +123,15 @@ class MainShell extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: AppTheme.surfaceDark.withOpacity(0.85),
                   border: Border(
-                    top: BorderSide(
-                      color: Colors.white.withOpacity(0.04),
-                    ),
+                    top: BorderSide(color: Colors.white.withOpacity(0.04)),
                   ),
                 ),
                 child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 8,
+                    ),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceAround,
                       children: [
@@ -141,6 +153,13 @@ class MainShell extends StatelessWidget {
                           isSelected: index == 2,
                           onTap: () => context.go('/wallet'),
                         ),
+                        if (isAdmin)
+                          _NavItem(
+                            icon: Icons.admin_panel_settings_rounded,
+                            label: 'Admin',
+                            isSelected: index == 3,
+                            onTap: () => context.go('/admin'),
+                          ),
                       ],
                     ),
                   ),

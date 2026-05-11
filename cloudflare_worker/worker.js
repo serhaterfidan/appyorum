@@ -56,12 +56,17 @@ export default {
         return await handleWithdraw(request, env, headers);
       }
 
-      // Endpoint 4: Approve Review (Secure)
+      // Endpoint 4: Manual Admin Withdrawal Completion (Secure)
+      if (request.method === "POST" && url.pathname.endsWith("/admin/complete-withdrawal")) {
+        return await handleAdminCompleteWithdrawal(request, env, headers);
+      }
+
+      // Endpoint 5: Approve Review (Secure)
       if (request.method === "POST" && url.pathname.endsWith("/approve-review")) {
         return await handleApproveReview(request, env, headers);
       }
 
-      // Endpoint 5: Reject Review (Secure)
+      // Endpoint 6: Reject Review (Secure)
       if (request.method === "POST" && url.pathname.endsWith("/reject-review")) {
         return await handleRejectReview(request, env, headers);
       }
@@ -177,6 +182,11 @@ async function handleWithdraw(request, env, headers) {
   });
 
   const txId = "tx_" + Date.now(); // Pre-generate so they link together
+  const mailStatus = await sendWithdrawalMail(env, {
+    userEmail: user.email || "Bilinmeyen E-posta",
+    amount,
+    address,
+  });
 
   // 2. Çekim talebini kaydet
   const reqId = "req_" + Date.now();
@@ -186,9 +196,11 @@ async function handleWithdraw(request, env, headers) {
     body: JSON.stringify({
       id: reqId,
       userId: uid,
+      userEmail: user.email || "",
       amount: amount,
       address: address,
       status: "pending",
+      mailStatus: mailStatus,
       createdAt: Date.now(),
       txId: txId // Kaydedilen işlem idsini saklıyoruz
     }),
@@ -212,6 +224,141 @@ async function handleWithdraw(request, env, headers) {
   });
 
   return new Response(JSON.stringify({ success: true, newBalance }), { headers });
+}
+
+async function requireAdmin(request, env) {
+  const uid = await verifyAuthToken(request, env);
+  const userRes = await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`);
+  const user = await userRes.json();
+  const email = (user && user.email ? user.email : "").toLowerCase();
+
+  if (email !== "colorsnative@gmail.com") {
+    throw new Error("Bu işlem için admin yetkisi gerekli");
+  }
+
+  return { uid, user };
+}
+
+async function handleAdminCompleteWithdrawal(request, env, headers) {
+  await requireAdmin(request, env);
+  const { requestId } = await request.json();
+
+  if (!requestId) {
+    return new Response(JSON.stringify({ error: "Eksik requestId" }), { status: 400, headers });
+  }
+
+  const reqUrl = `${env.FIREBASE_DB_URL}/withdraw_requests/${requestId}.json?auth=${env.FIREBASE_SECRET}`;
+  const reqRes = await fetch(reqUrl);
+  const withdrawRequest = await reqRes.json();
+
+  if (!withdrawRequest) {
+    return new Response(JSON.stringify({ error: "Çekim talebi bulunamadı" }), { status: 404, headers });
+  }
+
+  if (withdrawRequest.status === "completed") {
+    return new Response(JSON.stringify({ success: true, alreadyCompleted: true }), { headers });
+  }
+
+  const userUrl = `${env.FIREBASE_DB_URL}/users/${withdrawRequest.userId}.json?auth=${env.FIREBASE_SECRET}`;
+  const userRes = await fetch(userUrl);
+  const targetUser = await userRes.json();
+
+  if (!targetUser) {
+    return new Response(JSON.stringify({ error: "Kullanıcı bulunamadı" }), { status: 404, headers });
+  }
+
+  const currentPending = targetUser.pendingWithdrawals || 0;
+  const requestAmount = withdrawRequest.amount || 0;
+  const newPending = Math.max(0, currentPending - requestAmount);
+
+  await fetch(userUrl, {
+    method: "PATCH",
+    body: JSON.stringify({
+      walletBalance: 0,
+      pendingWithdrawals: newPending,
+    }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+  await fetch(reqUrl, {
+    method: "PATCH",
+    body: JSON.stringify({
+      status: "completed",
+      completedManually: true,
+      updatedAt: Date.now(),
+    }),
+    headers: { "Content-Type": "application/json" },
+  });
+
+  if (withdrawRequest.txId) {
+    await fetch(`${env.FIREBASE_DB_URL}/transactions/${withdrawRequest.txId}.json?auth=${env.FIREBASE_SECRET}`, {
+      method: "PATCH",
+      body: JSON.stringify({
+        description: "Çekim Tamamlandı (Manuel)",
+        balanceAfter: 0,
+      }),
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
+  return new Response(JSON.stringify({ success: true }), { headers });
+}
+
+async function sendWithdrawalMail(env, { userEmail, amount, address }) {
+  try {
+    const apiKey = env.MAILGUN_API_KEY;
+    if (!apiKey) return "mail_skipped";
+
+    const domain = env.MAILGUN_DOMAIN || "mail.appyorum.com";
+    const targetEmail = env.WITHDRAWAL_TARGET_EMAIL || "colorsnative@gmail.com";
+    const qrCodeUrl = `https://quickchart.io/qr?text=${encodeURIComponent(address)}`;
+    const form = new FormData();
+
+    form.append("from", "AppYorum Sistem <iletisim@mail.appyorum.com>");
+    form.append("to", targetEmail);
+    form.append("subject", `Sistem Bildirimi: Yeni Cekim Talebi - ${Date.now()}`);
+    form.append("text", `Yeni Çekim Talebi (AppYorum Sistem Bildirimi)
+
+Gönderilecek Tutar: ₺${Number(amount).toFixed(2)}
+Kullanıcı (E-posta): ${userEmail}
+İstenilen USDT (BEP20) Adresi: ${address}
+
+Bu mesaj otomatik olarak oluşturulmuştur.`);
+    form.append("html", `
+    <div style="font-family: sans-serif; max-width: 500px; margin: auto; padding: 20px; border: 1px solid #ddd; border-radius: 10px;">
+      <h2 style="color: #7C3AED;">Sistem Bildirimi: Çekim Talebi</h2>
+      <p><strong>Gönderilecek Tutar:</strong> ₺${Number(amount).toFixed(2)}</p>
+      <p><strong>Kullanıcı:</strong> ${userEmail}</p>
+      <hr />
+      <p style="font-size: 13px; color: #555;">Kullanıcının talep ettiği USDT (BEP20) Adresi:</p>
+      <div style="background-color: #f7f7f7; padding: 12px; border-radius: 6px; word-break: break-all; font-family: monospace; font-size: 14px; font-weight: bold;">
+        ${address}
+      </div>
+      <p style="text-align: center; margin-top: 20px;">
+        <strong>Hızlı İşlem İçin QR Kodunu Okutun:</strong><br><br>
+        <img src="${qrCodeUrl}" alt="Cüzdan Adresi QR" width="250" height="250" style="border-radius: 10px; width: 250px; height: 250px; border: 2px solid #00D1B2;" />
+      </p>
+    </div>
+  `);
+
+    const authToken = btoa(`api:${apiKey}`);
+    const response = await fetch(`https://api.mailgun.net/v3/${domain}/messages`, {
+      method: "POST",
+      headers: { Authorization: `Basic ${authToken}` },
+      body: form,
+    });
+
+    if (!response.ok) {
+      const body = await response.text();
+      console.error(`Mailgun gönderimi başarısız: ${response.status} ${body}`);
+      return "mail_failed";
+    }
+
+    return "mail_sent";
+  } catch (error) {
+    console.error(`Mailgun gönderimi hata verdi: ${error.message}`);
+    return "mail_failed";
+  }
 }
 
 async function handleApproveReview(request, env, headers) {
