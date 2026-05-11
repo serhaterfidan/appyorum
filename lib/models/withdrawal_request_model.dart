@@ -39,8 +39,19 @@ class WithdrawalRequestModel {
 
   bool get isPending => status == 'pending';
   bool get isMailSent => mailStatus == 'mail_sent';
-  bool get isIban => payoutMethod == 'iban';
-  String get destinationLabel => isIban ? iban : address;
+  bool get isIban =>
+      payoutMethod == 'iban' ||
+      _looksLikeTurkishIban(iban) ||
+      _looksLikeTurkishIban(address);
+  String get destinationLabel =>
+      isIban ? (iban.isNotEmpty ? iban : address) : address;
+  String get displayFullName =>
+      ibanFullName.isNotEmpty ? ibanFullName : 'Ad soyad yok';
+
+  static bool _looksLikeTurkishIban(String value) {
+    final normalized = value.replaceAll(' ', '').toUpperCase();
+    return RegExp(r'^TR\d{24}$').hasMatch(normalized);
+  }
 
   factory WithdrawalRequestModel.fromRTDB(
     String key,
@@ -59,7 +70,7 @@ class WithdrawalRequestModel {
       address: data['address']?.toString() ?? '',
       payoutMethod: data['payoutMethod']?.toString() ?? 'crypto',
       ibanFullName: data['ibanFullName']?.toString() ?? '',
-      iban: data['iban']?.toString() ?? '',
+      iban: data['iban']?.toString() ?? data['address']?.toString() ?? '',
       status: data['status']?.toString() ?? 'pending',
       mailStatus: data['mailStatus']?.toString() ?? 'unknown',
       txId: data['txId']?.toString(),

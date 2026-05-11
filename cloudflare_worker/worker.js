@@ -209,7 +209,7 @@ async function handleWithdraw(request, env, headers) {
       userId: uid,
       userEmail: user.email || "",
       amount: amount,
-      address: payoutMethod === "crypto" ? address : "",
+      address: payoutMethod === "crypto" ? address : iban,
       payoutMethod: payoutMethod,
       ibanFullName: payoutMethod === "iban" ? ibanFullName : "",
       iban: payoutMethod === "iban" ? iban : "",

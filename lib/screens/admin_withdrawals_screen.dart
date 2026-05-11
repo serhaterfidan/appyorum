@@ -355,7 +355,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
               await Clipboard.setData(
                 ClipboardData(
                   text: request.isIban
-                      ? '${request.ibanFullName}\n${request.iban}'
+                      ? '${request.displayFullName}\n${request.destinationLabel}'
                       : request.address,
                 ),
               );
@@ -382,7 +382,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
               ),
               child: Text(
                 request.isIban
-                    ? '${request.ibanFullName}\n${request.iban}'
+                    ? '${request.displayFullName}\n${request.destinationLabel}'
                     : request.address,
                 style: const TextStyle(
                   color: AppTheme.textSecondary,
