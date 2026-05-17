@@ -154,7 +154,17 @@ async function verifyAuthToken(request, env) {
 
 async function handleWithdraw(request, env, headers) {
   const uid = await verifyAuthToken(request, env);
-  const { amount, address, payoutMethod = "crypto", ibanFullName = "", iban = "" } = await request.json();
+  const {
+    amount,
+    address,
+    payoutMethod = "crypto",
+    ibanFullName = "",
+    iban = "",
+    cryptoCurrency = "USDT",
+    cryptoNetwork = "BEP20",
+    cryptoAmountUsdt = null,
+    cryptoRateTry = null,
+  } = await request.json();
 
   if (!amount || amount <= 0) {
     return new Response(JSON.stringify({ error: "Geçersiz parametreler" }), { status: 400, headers });
@@ -197,6 +207,10 @@ async function handleWithdraw(request, env, headers) {
     payoutMethod,
     ibanFullName,
     iban,
+    cryptoCurrency,
+    cryptoNetwork,
+    cryptoAmountUsdt,
+    cryptoRateTry,
   });
 
   // 2. Çekim talebini kaydet
@@ -211,6 +225,10 @@ async function handleWithdraw(request, env, headers) {
       amount: amount,
       address: payoutMethod === "crypto" ? address : iban,
       payoutMethod: payoutMethod,
+      cryptoCurrency: payoutMethod === "crypto" ? cryptoCurrency : "",
+      cryptoNetwork: payoutMethod === "crypto" ? cryptoNetwork : "",
+      cryptoAmountUsdt: payoutMethod === "crypto" ? cryptoAmountUsdt : null,
+      cryptoRateTry: payoutMethod === "crypto" ? cryptoRateTry : null,
       ibanFullName: payoutMethod === "iban" ? ibanFullName : "",
       iban: payoutMethod === "iban" ? iban : "",
       status: "pending",
@@ -318,7 +336,7 @@ async function handleAdminCompleteWithdrawal(request, env, headers) {
   return new Response(JSON.stringify({ success: true }), { headers });
 }
 
-async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMethod, ibanFullName, iban }) {
+async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMethod, ibanFullName, iban, cryptoCurrency = "USDT", cryptoNetwork = "BEP20", cryptoAmountUsdt = null, cryptoRateTry = null }) {
   try {
     const apiKey = env.MAILGUN_API_KEY;
     if (!apiKey) return "mail_skipped";
@@ -326,6 +344,8 @@ async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMetho
     const domain = env.MAILGUN_DOMAIN || "mail.appyorum.com";
     const targetEmail = env.WITHDRAWAL_TARGET_EMAIL || "colorsnative@gmail.com";
     const isIban = payoutMethod === "iban";
+    const cryptoAmountText = cryptoAmountUsdt ? `${Number(cryptoAmountUsdt).toFixed(2)} ${cryptoCurrency}` : "USDT tutarı kaydedilmedi";
+    const cryptoRateText = cryptoRateTry ? `1 ${cryptoCurrency} = ₺${Number(cryptoRateTry).toFixed(2)}` : "Kur kaydedilmedi";
     const qrCodeUrl = `https://quickchart.io/qr?text=${encodeURIComponent(address || iban)}`;
     const form = new FormData();
 
@@ -337,6 +357,9 @@ async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMetho
 Gönderilecek Tutar: ₺${Number(amount).toFixed(2)}
 Kullanıcı (E-posta): ${userEmail}
 Çekim Yöntemi: ${isIban ? "IBAN" : "Kripto USDT (BEP20)"}
+${isIban ? "" : `Gönderilecek Kripto: ${cryptoAmountText}
+Ağ: ${cryptoNetwork}
+Kur: ${cryptoRateText}`}
 ${isIban ? `Ad Soyad: ${ibanFullName}
 IBAN: ${iban}` : `İstenilen USDT (BEP20) Adresi: ${address}`}
 
@@ -346,7 +369,9 @@ Bu mesaj otomatik olarak oluşturulmuştur.`);
       <h2 style="color: #7C3AED;">Sistem Bildirimi: Çekim Talebi</h2>
       <p><strong>Gönderilecek Tutar:</strong> ₺${Number(amount).toFixed(2)}</p>
       <p><strong>Kullanıcı:</strong> ${userEmail}</p>
-      <p><strong>Çekim Yöntemi:</strong> ${isIban ? "IBAN" : "Kripto USDT (BEP20)"}</p>
+      <p><strong>Çekim Yöntemi:</strong> ${isIban ? "IBAN" : `Kripto ${cryptoCurrency} (${cryptoNetwork})`}</p>
+      ${isIban ? "" : `<p><strong>Gönderilecek Kripto:</strong> ${cryptoAmountText}</p>
+      <p><strong>Kur:</strong> ${cryptoRateText}</p>`}
       <hr />
       ${isIban ? `<p style="font-size: 13px; color: #555;">Kullanıcının banka bilgileri:</p>
       <div style="background-color: #f7f7f7; padding: 12px; border-radius: 6px; word-break: break-all; font-family: monospace; font-size: 14px; font-weight: bold;">

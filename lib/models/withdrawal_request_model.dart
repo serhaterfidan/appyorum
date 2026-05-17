@@ -7,6 +7,10 @@ class WithdrawalRequestModel {
   final double amount;
   final String address;
   final String payoutMethod;
+  final String cryptoCurrency;
+  final String cryptoNetwork;
+  final double? cryptoAmountUsdt;
+  final double? cryptoRateTry;
   final String ibanFullName;
   final String iban;
   final String status;
@@ -26,6 +30,10 @@ class WithdrawalRequestModel {
     required this.amount,
     required this.address,
     required this.payoutMethod,
+    required this.cryptoCurrency,
+    required this.cryptoNetwork,
+    this.cryptoAmountUsdt,
+    this.cryptoRateTry,
     required this.ibanFullName,
     required this.iban,
     required this.status,
@@ -43,6 +51,15 @@ class WithdrawalRequestModel {
       payoutMethod == 'iban' ||
       _looksLikeTurkishIban(iban) ||
       _looksLikeTurkishIban(address);
+  bool get hasCryptoAmount => cryptoAmountUsdt != null && cryptoAmountUsdt! > 0;
+  String get cryptoAssetLabel =>
+      '${cryptoCurrency.isEmpty ? 'USDT' : cryptoCurrency} (${cryptoNetwork.isEmpty ? 'BEP20' : cryptoNetwork})';
+  String get cryptoAmountLabel => hasCryptoAmount
+      ? '${cryptoAmountUsdt!.toStringAsFixed(2)} ${cryptoCurrency.isEmpty ? 'USDT' : cryptoCurrency}'
+      : 'USDT tutarı kaydedilmemiş';
+  String get cryptoRateLabel => cryptoRateTry != null && cryptoRateTry! > 0
+      ? '1 ${cryptoCurrency.isEmpty ? 'USDT' : cryptoCurrency} = ₺${cryptoRateTry!.toStringAsFixed(2)}'
+      : 'Kur kaydedilmemiş';
   String get destinationLabel =>
       isIban ? (iban.isNotEmpty ? iban : address) : address;
   String get displayFullName =>
@@ -69,6 +86,10 @@ class WithdrawalRequestModel {
       amount: (data['amount'] as num?)?.toDouble() ?? 0.0,
       address: data['address']?.toString() ?? '',
       payoutMethod: data['payoutMethod']?.toString() ?? 'crypto',
+      cryptoCurrency: data['cryptoCurrency']?.toString() ?? 'USDT',
+      cryptoNetwork: data['cryptoNetwork']?.toString() ?? 'BEP20',
+      cryptoAmountUsdt: (data['cryptoAmountUsdt'] as num?)?.toDouble(),
+      cryptoRateTry: (data['cryptoRateTry'] as num?)?.toDouble(),
       ibanFullName: data['ibanFullName']?.toString() ?? '',
       iban: data['iban']?.toString() ?? data['address']?.toString() ?? '',
       status: data['status']?.toString() ?? 'pending',

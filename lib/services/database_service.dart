@@ -61,6 +61,8 @@ class DatabaseService {
     String payoutMethod = 'crypto',
     String? ibanFullName,
     String? iban,
+    double? cryptoAmountUsdt,
+    double? cryptoRateTry,
   }) async {
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) throw Exception("Oturum bulunamadı");
@@ -79,6 +81,10 @@ class DatabaseService {
           'payoutMethod': payoutMethod,
           'ibanFullName': ibanFullName,
           'iban': iban,
+          'cryptoCurrency': payoutMethod == 'crypto' ? 'USDT' : null,
+          'cryptoNetwork': payoutMethod == 'crypto' ? 'BEP20' : null,
+          'cryptoAmountUsdt': cryptoAmountUsdt,
+          'cryptoRateTry': cryptoRateTry,
         }),
       );
 

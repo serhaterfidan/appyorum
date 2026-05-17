@@ -331,11 +331,21 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                 value: '₺${request.userPendingWithdrawals.toStringAsFixed(2)}',
               ),
               _Badge(
-                label: request.isIban ? 'IBAN' : 'Kripto',
+                label: request.isIban ? 'IBAN' : request.cryptoAssetLabel,
                 color: request.isIban
                     ? AppTheme.accentBlue
                     : AppTheme.accentPurple,
               ),
+              if (!request.isIban)
+                _Metric(
+                  label: 'Gönderilecek',
+                  value: request.cryptoAmountLabel,
+                ),
+              if (!request.isIban)
+                _Metric(
+                  label: 'Kur',
+                  value: request.cryptoRateLabel,
+                ),
               _Badge(
                 label: request.isMailSent
                     ? 'mail sent'
@@ -356,7 +366,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                 ClipboardData(
                   text: request.isIban
                       ? '${request.displayFullName}\n${request.destinationLabel}'
-                      : request.address,
+                      : '${request.cryptoAssetLabel}\n${request.cryptoAmountLabel}\n${request.address}',
                 ),
               );
               if (mounted) {
@@ -365,7 +375,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
                     content: Text(
                       request.isIban
                           ? 'IBAN bilgisi kopyalandı'
-                          : 'Adres kopyalandı',
+                          : 'Kripto çekim bilgisi kopyalandı',
                     ),
                   ),
                 );
@@ -383,7 +393,7 @@ class _WithdrawalCardState extends ConsumerState<_WithdrawalCard> {
               child: Text(
                 request.isIban
                     ? '${request.displayFullName}\n${request.destinationLabel}'
-                    : request.address,
+                    : '${request.cryptoAssetLabel}\n${request.cryptoAmountLabel}\n${request.cryptoRateLabel}\n${request.address}',
                 style: const TextStyle(
                   color: AppTheme.textSecondary,
                   fontFamily: 'monospace',

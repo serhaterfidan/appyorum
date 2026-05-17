@@ -1809,6 +1809,12 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                             .trim()
                                             .replaceAll(' ', '')
                                             .toUpperCase();
+                                        final cryptoAmountUsdt =
+                                            isCrypto && liveRateValue != null
+                                                ? amount == null
+                                                    ? null
+                                                    : amount / liveRateValue!
+                                                : null;
 
                                         if (amount == null ||
                                             amount <= 0 ||
@@ -1889,12 +1895,18 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                                       ? null
                                                       : fullName,
                                                   iban: isCrypto ? null : iban,
+                                                  cryptoAmountUsdt:
+                                                      cryptoAmountUsdt,
+                                                  cryptoRateTry: isCrypto
+                                                      ? liveRateValue
+                                                      : null,
                                                 );
 
-                                            if (ctx.mounted)
+                                            if (ctx.mounted) {
                                               Navigator.pop(
                                                 ctx,
                                               ); // Popup'ı işlem bitince kapat
+                                            }
 
                                             if (mounted) {
                                               ScaffoldMessenger.of(
@@ -1922,9 +1934,10 @@ class _WalletScreenState extends ConsumerState<WalletScreen> {
                                             }
                                           }
                                         }
-                                        if (ctx.mounted)
+                                        if (ctx.mounted) {
                                           setSheetState(
                                               () => isSubmitting = false);
+                                        }
                                       },
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: Colors.transparent,
