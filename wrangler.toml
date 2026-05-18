@@ -4,6 +4,10 @@ pages_build_output_dir = "build/web"
 
 # ARKA PLAN API VE CRON GÖREVLERİNİ ÇALIŞTIRACAK ANA JAVASCRIPT DOSYASI
 main = "cloudflare_worker/worker.js"
+
+[triggers]
+crons = ["0 * * * *"]
+
 [assets]
 directory = "build/web"
 not_found_handling = "single-page-application"

@@ -102,6 +102,7 @@ export default {
         await processPendingWithdrawals(env);
         await cleanupExpiredReviews(env);
         await sendDeadlineReminders(env);
+        await runStoreReviewMonitor(env);
       } catch (err) {
         console.error("Cron Hatasi:", err.message);
       }
