@@ -529,6 +529,10 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
 
     try {
       final user = FirebaseAuth.instance.currentUser!;
+      final storageService = ref.read(storageServiceProvider);
+      final file = await storageService.pickImage();
+      if (file == null) return;
+
       final userModel =
           await ref.read(authServiceProvider).getUserModel(user.uid);
 
@@ -545,10 +549,6 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
         }
         return;
       }
-
-      final storageService = ref.read(storageServiceProvider);
-      final file = await storageService.pickImage();
-      if (file == null) return;
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
