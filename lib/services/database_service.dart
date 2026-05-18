@@ -462,68 +462,74 @@ class DatabaseService {
     return items;
   }
 
-  Stream<List<ReviewModel>> getReviewsForListing(String listingId) {
-    return _db
+  Stream<List<ReviewModel>> getReviewsForListing(String listingId) async* {
+    final query = _db
         .ref()
         .child(AppConstants.reviewsCollection)
         .orderByChild('listingId')
-        .equalTo(listingId)
-        .onValue
-        .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map(
-            (e) => ReviewModel.fromRTDB(
-              e.key.toString(),
-              e.value as Map<dynamic, dynamic>,
-            ),
-          )
-          .toList();
+        .equalTo(listingId);
+
+    try {
+      final snapshot = await query.get();
+      final items = _reviewsFromSnapshotValue(snapshot.value);
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      yield items;
+    } catch (e) {
+      debugPrint('getReviewsForListing initial get error $e');
+    }
+
+    yield* query.onValue.map((event) {
+      final items = _reviewsFromSnapshotValue(event.snapshot.value);
       items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return items;
     });
   }
 
-  Stream<List<ReviewModel>> getReviewsByReviewer(String reviewerId) {
-    return _db
+  Stream<List<ReviewModel>> getReviewsByReviewer(String reviewerId) async* {
+    final query = _db
         .ref()
         .child(AppConstants.reviewsCollection)
         .orderByChild('reviewerId')
-        .equalTo(reviewerId)
-        .onValue
-        .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map(
-            (e) => ReviewModel.fromRTDB(
-              e.key.toString(),
-              e.value as Map<dynamic, dynamic>,
-            ),
-          )
-          .toList();
+        .equalTo(reviewerId);
+
+    try {
+      final snapshot = await query.get();
+      final items = _reviewsFromSnapshotValue(snapshot.value);
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      yield items;
+    } catch (e) {
+      debugPrint('getReviewsByReviewer initial get error $e');
+    }
+
+    yield* query.onValue.map((event) {
+      final items = _reviewsFromSnapshotValue(event.snapshot.value);
       items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
       return items;
     });
   }
 
-  Stream<List<ReviewModel>> getPendingReviewsForOwner(String ownerId) {
+  Stream<List<ReviewModel>> getPendingReviewsForOwner(String ownerId) async* {
     // RTDB doesn't query multiple fields effectively without compound keys.
     // We will query listingOwnerId and do local filtering for 'status' == 'submitted'
-    return _db
+    final query = _db
         .ref()
         .child(AppConstants.reviewsCollection)
         .orderByChild('listingOwnerId')
-        .equalTo(ownerId)
-        .onValue
-        .map((event) {
-      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
-      final items = data.entries
-          .map(
-            (e) => ReviewModel.fromRTDB(
-              e.key.toString(),
-              e.value as Map<dynamic, dynamic>,
-            ),
-          )
+        .equalTo(ownerId);
+
+    try {
+      final snapshot = await query.get();
+      final items = _reviewsFromSnapshotValue(snapshot.value)
+          .where((e) => e.status == ReviewStatus.submitted)
+          .toList();
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      yield items;
+    } catch (e) {
+      debugPrint('getPendingReviewsForOwner initial get error $e');
+    }
+
+    yield* query.onValue.map((event) {
+      final items = _reviewsFromSnapshotValue(event.snapshot.value)
           .where((e) => e.status == ReviewStatus.submitted)
           .toList();
       items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
@@ -549,6 +555,19 @@ class DatabaseService {
           (a, b) => b.submittedAtOrCreated.compareTo(a.submittedAtOrCreated));
       return items;
     });
+  }
+
+  List<ReviewModel> _reviewsFromSnapshotValue(Object? value) {
+    final data = value as Map<dynamic, dynamic>? ?? {};
+    return data.entries
+        .where((e) => e.value is Map)
+        .map(
+          (e) => ReviewModel.fromRTDB(
+            e.key.toString(),
+            e.value as Map<dynamic, dynamic>,
+          ),
+        )
+        .toList();
   }
 
   Future<void> updateReview(String reviewId, Map<String, dynamic> data) async {
