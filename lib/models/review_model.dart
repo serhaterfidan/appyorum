@@ -11,6 +11,17 @@ enum ReviewStatus {
   const ReviewStatus(this.displayName);
 }
 
+enum StoreCheckStatus {
+  notChecked('Kontrol bekliyor'),
+  matched('Mağazada bulundu'),
+  notFound('Henüz görünmüyor'),
+  uncertain('Manuel kontrol'),
+  error('Kontrol edilemedi');
+
+  final String displayName;
+  const StoreCheckStatus(this.displayName);
+}
+
 class ReviewModel {
   final String id;
   final String listingId;
@@ -22,6 +33,14 @@ class ReviewModel {
   final String? screenshotUrl;
   final ReviewStatus status;
   final String? rejectionReason;
+  final StoreCheckStatus storeCheckStatus;
+  final int? storeCheckScore;
+  final String? storeCheckReason;
+  final String? matchedStoreReviewId;
+  final String? matchedStoreUserName;
+  final int? matchedStoreRating;
+  final String? matchedStoreReviewText;
+  final DateTime? lastStoreCheckedAt;
   final DateTime createdAt;
   final DateTime? submittedAt;
   final DateTime? reviewedAt;
@@ -38,6 +57,14 @@ class ReviewModel {
     this.screenshotUrl,
     this.status = ReviewStatus.pending,
     this.rejectionReason,
+    this.storeCheckStatus = StoreCheckStatus.notChecked,
+    this.storeCheckScore,
+    this.storeCheckReason,
+    this.matchedStoreReviewId,
+    this.matchedStoreUserName,
+    this.matchedStoreRating,
+    this.matchedStoreReviewText,
+    this.lastStoreCheckedAt,
     required this.createdAt,
     this.submittedAt,
     this.reviewedAt,
@@ -45,9 +72,9 @@ class ReviewModel {
   });
 
   bool get isOverdue => DateTime.now().isAfter(deadline);
-  bool get canSubmit =>
-      status == ReviewStatus.pending && !isOverdue;
+  bool get canSubmit => status == ReviewStatus.pending && !isOverdue;
   bool get canReview => status == ReviewStatus.submitted;
+  DateTime get submittedAtOrCreated => submittedAt ?? createdAt;
 
   factory ReviewModel.fromRTDB(String key, Map<dynamic, dynamic> data) {
     try {
@@ -65,21 +92,44 @@ class ReviewModel {
           orElse: () => ReviewStatus.pending,
         ),
         rejectionReason: data['rejectionReason'],
+        storeCheckStatus: StoreCheckStatus.values.firstWhere(
+          (e) => e.name == data['storeCheckStatus'],
+          orElse: () => StoreCheckStatus.notChecked,
+        ),
+        storeCheckScore: data['storeCheckScore'] != null
+            ? (data['storeCheckScore'] as num).toInt()
+            : null,
+        storeCheckReason: data['storeCheckReason'],
+        matchedStoreReviewId: data['matchedStoreReviewId'],
+        matchedStoreUserName: data['matchedStoreUserName'],
+        matchedStoreRating: data['matchedStoreRating'] != null
+            ? (data['matchedStoreRating'] as num).toInt()
+            : null,
+        matchedStoreReviewText: data['matchedStoreReviewText'],
+        lastStoreCheckedAt: data['lastStoreCheckedAt'] != null
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['lastStoreCheckedAt'] as num).toInt())
+            : null,
         createdAt: data['createdAt'] != null
-            ? DateTime.fromMillisecondsSinceEpoch((data['createdAt'] as num).toInt())
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['createdAt'] as num).toInt())
             : DateTime.now(),
         submittedAt: data['submittedAt'] != null
-            ? DateTime.fromMillisecondsSinceEpoch((data['submittedAt'] as num).toInt())
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['submittedAt'] as num).toInt())
             : null,
         reviewedAt: data['reviewedAt'] != null
-            ? DateTime.fromMillisecondsSinceEpoch((data['reviewedAt'] as num).toInt())
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['reviewedAt'] as num).toInt())
             : null,
         deadline: data['deadline'] != null
-            ? DateTime.fromMillisecondsSinceEpoch((data['deadline'] as num).toInt())
+            ? DateTime.fromMillisecondsSinceEpoch(
+                (data['deadline'] as num).toInt())
             : DateTime.now().add(const Duration(hours: 48)),
       );
     } catch (e, stackTrace) {
-      debugPrint('ReviewModel.fromRTDB parse_error: $e\nData: $data\n$stackTrace');
+      debugPrint(
+          'ReviewModel.fromRTDB parse_error: $e\nData: $data\n$stackTrace');
       rethrow;
     }
   }
@@ -95,6 +145,14 @@ class ReviewModel {
       'screenshotUrl': screenshotUrl,
       'status': status.name,
       'rejectionReason': rejectionReason,
+      'storeCheckStatus': storeCheckStatus.name,
+      'storeCheckScore': storeCheckScore,
+      'storeCheckReason': storeCheckReason,
+      'matchedStoreReviewId': matchedStoreReviewId,
+      'matchedStoreUserName': matchedStoreUserName,
+      'matchedStoreRating': matchedStoreRating,
+      'matchedStoreReviewText': matchedStoreReviewText,
+      'lastStoreCheckedAt': lastStoreCheckedAt?.millisecondsSinceEpoch,
       'createdAt': createdAt.millisecondsSinceEpoch,
       'submittedAt': submittedAt?.millisecondsSinceEpoch,
       'reviewedAt': reviewedAt?.millisecondsSinceEpoch,

@@ -61,6 +61,11 @@ export default {
         return await handleAdminCompleteWithdrawal(request, env, headers);
       }
 
+      // Endpoint 4.5: Trigger Store Review Monitor (Secure)
+      if (request.method === "POST" && url.pathname.endsWith("/admin/store-review-monitor")) {
+        return await handleAdminStoreReviewMonitor(request, env, headers);
+      }
+
       // Endpoint 5: Approve Review (Secure)
       if (request.method === "POST" && url.pathname.endsWith("/approve-review")) {
         return await handleApproveReview(request, env, headers);
@@ -336,6 +341,46 @@ async function handleAdminCompleteWithdrawal(request, env, headers) {
   return new Response(JSON.stringify({ success: true }), { headers });
 }
 
+async function handleAdminStoreReviewMonitor(request, env, headers) {
+  await requireAdmin(request, env);
+
+  if (!env.STORE_REVIEW_MONITOR_URL) {
+    return new Response(JSON.stringify({
+      success: false,
+      error: "STORE_REVIEW_MONITOR_URL tanımlı değil. Python monitor servisi deploy edilip worker env/secret olarak eklenmeli.",
+    }), { status: 400, headers });
+  }
+
+  const monitorSecret = env.STORE_REVIEW_MONITOR_SECRET || "";
+  const monitorRes = await fetch(env.STORE_REVIEW_MONITOR_URL, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...(monitorSecret ? { "Authorization": `Bearer ${monitorSecret}` } : {}),
+    },
+    body: JSON.stringify({ source: "admin", requestedAt: Date.now() }),
+  });
+
+  const bodyText = await monitorRes.text();
+  let body;
+  try {
+    body = bodyText ? JSON.parse(bodyText) : {};
+  } catch (_) {
+    body = { raw: bodyText };
+  }
+
+  if (!monitorRes.ok) {
+    return new Response(JSON.stringify({
+      success: false,
+      error: "Store review monitor servisi hata döndü",
+      status: monitorRes.status,
+      body,
+    }), { status: 502, headers });
+  }
+
+  return new Response(JSON.stringify({ success: true, body }), { headers });
+}
+
 async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMethod, ibanFullName, iban, cryptoCurrency = "USDT", cryptoNetwork = "BEP20", cryptoAmountUsdt = null, cryptoRateTry = null }) {
   try {
     const apiKey = env.MAILGUN_API_KEY;
@@ -426,16 +471,20 @@ async function handleApproveReview(request, env, headers) {
   // 2. Listing'i çek ve sahibini doğrula
   const listingRes = await fetch(`${env.FIREBASE_DB_URL}/listings/${review.listingId}.json?auth=${env.FIREBASE_SECRET}`);
   const listing = await listingRes.json();
-  if (!listing || listing.ownerId !== uid) {
+  const actorRes = await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`);
+  const actor = await actorRes.json();
+  const isAdmin = ((actor && actor.email) || "").toLowerCase() === "colorsnative@gmail.com";
+  if (!listing || (listing.ownerId !== uid && !isAdmin)) {
     throw new Error("Bu işlemi yapmak için yetkiniz yok (owner değilsiniz)");
   }
   
+  const ownerId = listing.ownerId;
   const pricePerReview = listing.pricePerReview || 0;
   const commissionRate = 0.15; // Sabit komisyon, isterseniz constants içinden taşıyabilirsiniz
   const commissionDeduction = pricePerReview * (1 + commissionRate);
 
   // 3. İlan Sahibinin Escrow'unu Düşür
-  const ownerRes = await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`);
+  const ownerRes = await fetch(`${env.FIREBASE_DB_URL}/users/${ownerId}.json?auth=${env.FIREBASE_SECRET}`);
   const owner = await ownerRes.json();
   const newEscrow = Math.max(0, (owner.escrowBalance || 0) - commissionDeduction);
   
@@ -447,7 +496,7 @@ async function handleApproveReview(request, env, headers) {
     headers: { "Content-Type": "application/json" }
   });
   
-  await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`, {
+  await fetch(`${env.FIREBASE_DB_URL}/users/${ownerId}.json?auth=${env.FIREBASE_SECRET}`, {
     method: "PATCH",
     body: JSON.stringify({ escrowBalance: newEscrow }),
     headers: { "Content-Type": "application/json" }
@@ -476,7 +525,7 @@ async function handleApproveReview(request, env, headers) {
   // 5. Review statüsünü güncelle
   await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
     method: "PATCH",
-    body: JSON.stringify({ status: "approved" }),
+    body: JSON.stringify({ status: "approved", reviewedAt: Date.now() }),
     headers: { "Content-Type": "application/json" }
   });
 
@@ -534,7 +583,10 @@ async function handleRejectReview(request, env, headers) {
   // 2. Listing'i çek ve sahibini doğrula
   const listingRes = await fetch(`${env.FIREBASE_DB_URL}/listings/${review.listingId}.json?auth=${env.FIREBASE_SECRET}`);
   const listing = await listingRes.json();
-  if (!listing || listing.ownerId !== uid) {
+  const actorRes = await fetch(`${env.FIREBASE_DB_URL}/users/${uid}.json?auth=${env.FIREBASE_SECRET}`);
+  const actor = await actorRes.json();
+  const isAdmin = ((actor && actor.email) || "").toLowerCase() === "colorsnative@gmail.com";
+  if (!listing || (listing.ownerId !== uid && !isAdmin)) {
     throw new Error("Bu işlemi yapmak için yetkiniz yok");
   }
 

@@ -176,6 +176,12 @@ final pendingApprovalsProvider = StreamProvider<List<ReviewModel>>((ref) {
   return ref.read(databaseServiceProvider).getPendingReviewsForOwner(user.uid);
 });
 
+final adminSubmittedReviewsProvider = StreamProvider<List<ReviewModel>>((ref) {
+  final isAdmin = ref.watch(isAdminProvider);
+  if (!isAdmin) return Stream.value([]);
+  return ref.read(databaseServiceProvider).getSubmittedReviewsForAdmin();
+});
+
 // ============ WALLET ============
 
 final userTransactionsProvider = StreamProvider<List<WalletTransaction>>((ref) {

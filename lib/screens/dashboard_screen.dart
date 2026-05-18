@@ -40,218 +40,233 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         child: CustomScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-          SliverAppBar(
-            floating: true,
-            snap: true,
-            backgroundColor: AppTheme.primaryDark,
-            title: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: AppTheme.gradientText(
-                gradient: AppTheme.tealGradient,
-                child: const Text(
-                  'Dashboard',
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.w800,
-                    color: Colors.white,
-                    letterSpacing: -0.5,
+            SliverAppBar(
+              floating: true,
+              snap: true,
+              backgroundColor: AppTheme.primaryDark,
+              title: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: AppTheme.gradientText(
+                  gradient: AppTheme.tealGradient,
+                  child: const Text(
+                    'Dashboard',
+                    maxLines: 1,
+                    style: TextStyle(
+                      fontSize: 24,
+                      fontWeight: FontWeight.w800,
+                      color: Colors.white,
+                      letterSpacing: -0.5,
+                    ),
                   ),
                 ),
               ),
+              actions: [
+                Container(
+                  margin: const EdgeInsets.only(right: 12),
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentRed.withOpacity(0.08),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: IconButton(
+                    icon: const Icon(Icons.logout_rounded,
+                        color: AppTheme.accentRed, size: 20),
+                    onPressed: () => _signOut(context),
+                  ),
+                ),
+              ],
             ),
-            actions: [
-              Container(
-                margin: const EdgeInsets.only(right: 12),
-                decoration: BoxDecoration(
-                  color: AppTheme.accentRed.withOpacity(0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: IconButton(
-                  icon: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 20),
-                  onPressed: () => _signOut(context),
-                ),
-              ),
-            ],
-          ),
-          SliverToBoxAdapter(
-            child: userAsync.when(
-              data: (user) {
-                if (user == null) {
-                  return const Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(40),
-                      child: Text('Giriş yapın', style: TextStyle(color: AppTheme.textSecondary)),
-                    ),
-                  );
-                }
-                return Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Center(
-                        child: Column(
-                          children: [
-                            // Avatar with gradient glow
-                            Container(
-                              width: 110,
-                              height: 110,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                gradient: AppTheme.primaryGradient,
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: AppTheme.accentPurple.withOpacity(0.25),
-                                    blurRadius: 32,
-                                    offset: const Offset(0, 8),
-                                  ),
-                                  BoxShadow(
-                                    color: AppTheme.accentTeal.withOpacity(0.15),
-                                    blurRadius: 32,
-                                    offset: const Offset(0, -4),
-                                  ),
-                                ],
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(3),
-                                child: CircleAvatar(
-                                  radius: 52,
-                                  backgroundColor: AppTheme.primaryDark,
-                                  backgroundImage: user.photoUrl != null
-                                      ? CachedNetworkImageProvider(user.photoUrl!)
-                                      : null,
-                                  child: user.photoUrl == null
-                                      ? Text(
-                                          user.displayName.isNotEmpty
-                                              ? user.displayName[0].toUpperCase()
-                                              : '?',
-                                          style: const TextStyle(
-                                            fontSize: 40,
-                                            fontWeight: FontWeight.w800,
-                                            color: AppTheme.textPrimary,
-                                          ),
-                                        )
-                                      : null,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 20),
-
-                            // Name & Email
-                            Text(
-                              user.displayName,
-                              style: const TextStyle(
-                                fontSize: 24,
-                                fontWeight: FontWeight.w800,
-                                color: AppTheme.textPrimary,
-                                letterSpacing: -0.5,
-                              ),
-                            ),
-                            const SizedBox(height: 4),
-                            Text(
-                              user.email,
-                              style: const TextStyle(
-                                fontSize: 14,
-                                color: AppTheme.textMuted,
-                              ),
-                            ),
-                            const SizedBox(height: 12),
-                            // 5 Star Trust Rating
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: List.generate(
-                                5,
-                                (i) => Icon(
-                                  i < user.trustStars ? Icons.star_rounded : Icons.star_outline_rounded,
-                                  color: AppTheme.accentOrange,
-                                  size: 26,
-                                ),
-                              ),
-                            ),
-                            const SizedBox(height: 28),
-                          ],
-                        ),
+            SliverToBoxAdapter(
+              child: userAsync.when(
+                data: (user) {
+                  if (user == null) {
+                    return const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(40),
+                        child: Text('Giriş yapın',
+                            style: TextStyle(color: AppTheme.textSecondary)),
                       ),
-                      // Summary Cards
-                      UserQuickStatsBar(user: user),
-                      const SizedBox(height: 28),
-
-                      // Pending Approvals
-                      pendingAsync.when(
-                        data: (pending) {
-                          if (pending.isEmpty) return const SizedBox();
-                          return Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    );
+                  }
+                  return Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Center(
+                          child: Column(
                             children: [
-                              _buildSectionHeader(
-                                  '⏳ Onay Bekleyenler', pending.length),
+                              // Avatar with gradient glow
+                              Container(
+                                width: 110,
+                                height: 110,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: AppTheme.primaryGradient,
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: AppTheme.accentPurple
+                                          .withOpacity(0.25),
+                                      blurRadius: 32,
+                                      offset: const Offset(0, 8),
+                                    ),
+                                    BoxShadow(
+                                      color:
+                                          AppTheme.accentTeal.withOpacity(0.15),
+                                      blurRadius: 32,
+                                      offset: const Offset(0, -4),
+                                    ),
+                                  ],
+                                ),
+                                child: Padding(
+                                  padding: const EdgeInsets.all(3),
+                                  child: CircleAvatar(
+                                    radius: 52,
+                                    backgroundColor: AppTheme.primaryDark,
+                                    backgroundImage: user.photoUrl != null
+                                        ? CachedNetworkImageProvider(
+                                            user.photoUrl!)
+                                        : null,
+                                    child: user.photoUrl == null
+                                        ? Text(
+                                            user.displayName.isNotEmpty
+                                                ? user.displayName[0]
+                                                    .toUpperCase()
+                                                : '?',
+                                            style: const TextStyle(
+                                              fontSize: 40,
+                                              fontWeight: FontWeight.w800,
+                                              color: AppTheme.textPrimary,
+                                            ),
+                                          )
+                                        : null,
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(height: 20),
+
+                              // Name & Email
+                              Text(
+                                user.displayName,
+                                style: const TextStyle(
+                                  fontSize: 24,
+                                  fontWeight: FontWeight.w800,
+                                  color: AppTheme.textPrimary,
+                                  letterSpacing: -0.5,
+                                ),
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                user.email,
+                                style: const TextStyle(
+                                  fontSize: 14,
+                                  color: AppTheme.textMuted,
+                                ),
+                              ),
                               const SizedBox(height: 12),
-                              ...pending
-                                  .map((r) => _buildPendingCard(context, r))
-                                  .toList(),
+                              // 5 Star Trust Rating
+                              Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: List.generate(
+                                  5,
+                                  (i) => Icon(
+                                    i < user.trustStars
+                                        ? Icons.star_rounded
+                                        : Icons.star_outline_rounded,
+                                    color: AppTheme.accentOrange,
+                                    size: 26,
+                                  ),
+                                ),
+                              ),
                               const SizedBox(height: 28),
                             ],
-                          );
-                        },
-                        loading: () => const SizedBox(),
-                        error: (_, __) => const SizedBox(),
-                      ),
+                          ),
+                        ),
+                        // Summary Cards
+                        UserQuickStatsBar(user: user),
+                        const SizedBox(height: 28),
 
-                      // My Listings
-                      _buildSectionHeader('📋 İlanlarım', null),
-                      const SizedBox(height: 12),
-                      myListingsAsync.when(
-                        data: (listings) {
-                          if (listings.isEmpty) {
-                            return _buildEmptyCard(
-                              'Henüz ilan oluşturmadınız',
-                              'İlk ilanınızı oluşturun ve reviewer\'ları çekin!',
-                              Icons.post_add_rounded,
+                        // Pending Approvals
+                        pendingAsync.when(
+                          data: (pending) {
+                            if (pending.isEmpty) return const SizedBox();
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _buildSectionHeader(
+                                    '⏳ Onay Bekleyenler', pending.length),
+                                const SizedBox(height: 12),
+                                ...pending
+                                    .map((r) => _buildPendingCard(context, r))
+                                    .toList(),
+                                const SizedBox(height: 28),
+                              ],
                             );
-                          }
-                          return Column(
-                            children:
-                                listings.map((l) => _buildMyListingCard(context, l)).toList(),
-                          );
-                        },
-                        loading: () => const Center(child: CircularProgressIndicator()),
-                        error: (e, _) => Text('Hata: $e'),
-                      ),
-                      const SizedBox(height: 28),
+                          },
+                          loading: () => const SizedBox(),
+                          error: (_, __) => const SizedBox(),
+                        ),
 
-                      // My Reviews
-                      _buildSectionHeader('✍️ Görevlerim', null),
-                      const SizedBox(height: 12),
-                      myReviewsAsync.when(
-                        data: (reviews) {
-                          if (reviews.isEmpty) {
-                            return _buildEmptyCard(
-                              'Henüz review yapmadınız',
-                              'Aktif ilanlardan görev alarak para kazanın!',
-                              Icons.rate_review_rounded,
+                        // My Listings
+                        _buildSectionHeader('📋 İlanlarım', null),
+                        const SizedBox(height: 12),
+                        myListingsAsync.when(
+                          data: (listings) {
+                            if (listings.isEmpty) {
+                              return _buildEmptyCard(
+                                'Henüz ilan oluşturmadınız',
+                                'İlk ilanınızı oluşturun ve reviewer\'ları çekin!',
+                                Icons.post_add_rounded,
+                              );
+                            }
+                            return Column(
+                              children: listings
+                                  .map((l) => _buildMyListingCard(context, l))
+                                  .toList(),
                             );
-                          }
-                          return Column(
-                            children:
-                                reviews.map((r) => _buildMyReviewCard(context, r)).toList(),
-                          );
-                        },
-                        loading: () => const Center(child: CircularProgressIndicator()),
-                        error: (e, _) => Text('Hata: $e'),
-                      ),
-                      const SizedBox(height: 100),
-                    ],
-                  ),
-                );
-              },
-              loading: () => const Center(child: Padding(padding: EdgeInsets.all(40), child: CircularProgressIndicator())),
-              error: (e, _) => Center(child: Text('Hata: $e')),
+                          },
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (e, _) => Text('Hata: $e'),
+                        ),
+                        const SizedBox(height: 28),
+
+                        // My Reviews
+                        _buildSectionHeader('✍️ Görevlerim', null),
+                        const SizedBox(height: 12),
+                        myReviewsAsync.when(
+                          data: (reviews) {
+                            if (reviews.isEmpty) {
+                              return _buildEmptyCard(
+                                'Henüz review yapmadınız',
+                                'Aktif ilanlardan görev alarak para kazanın!',
+                                Icons.rate_review_rounded,
+                              );
+                            }
+                            return Column(
+                              children: reviews
+                                  .map((r) => _buildMyReviewCard(context, r))
+                                  .toList(),
+                            );
+                          },
+                          loading: () =>
+                              const Center(child: CircularProgressIndicator()),
+                          error: (e, _) => Text('Hata: $e'),
+                        ),
+                        const SizedBox(height: 100),
+                      ],
+                    ),
+                  );
+                },
+                loading: () => const Center(
+                    child: Padding(
+                        padding: EdgeInsets.all(40),
+                        child: CircularProgressIndicator())),
+                error: (e, _) => Center(child: Text('Hata: $e')),
+              ),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
       ),
     );
   }
@@ -304,7 +319,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
               color: AppTheme.accentTeal.withOpacity(0.08),
               borderRadius: BorderRadius.circular(14),
             ),
-            child: Icon(icon, color: AppTheme.accentTeal.withOpacity(0.4), size: 28),
+            child: Icon(icon,
+                color: AppTheme.accentTeal.withOpacity(0.4), size: 28),
           ),
           const SizedBox(height: 12),
           Text(
@@ -361,15 +377,75 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
             color: AppTheme.textPrimary,
           ),
         ),
-        subtitle: Text(
-          'Profil: ${review.platformProfileName}',
-          style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+        subtitle: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Profil: ${review.platformProfileName}',
+              style: const TextStyle(color: AppTheme.textMuted, fontSize: 12),
+            ),
+            const SizedBox(height: 4),
+            _buildStoreCheckInline(review),
+          ],
         ),
         trailing: const Icon(Icons.arrow_forward_rounded,
             color: AppTheme.textMuted, size: 18),
         onTap: () => context.push('/listing/${review.listingId}'),
       ),
     );
+  }
+
+  Widget _buildStoreCheckInline(ReviewModel review) {
+    final color = _storeCheckColor(review.storeCheckStatus);
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(_storeCheckIcon(review.storeCheckStatus), color: color, size: 13),
+        const SizedBox(width: 4),
+        Flexible(
+          child: Text(
+            review.storeCheckStatus.displayName,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: color,
+              fontSize: 11,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Color _storeCheckColor(StoreCheckStatus status) {
+    switch (status) {
+      case StoreCheckStatus.matched:
+        return AppTheme.accentGreen;
+      case StoreCheckStatus.notFound:
+        return AppTheme.accentAmber;
+      case StoreCheckStatus.uncertain:
+        return AppTheme.accentOrange;
+      case StoreCheckStatus.error:
+        return AppTheme.accentRed;
+      case StoreCheckStatus.notChecked:
+        return AppTheme.textMuted;
+    }
+  }
+
+  IconData _storeCheckIcon(StoreCheckStatus status) {
+    switch (status) {
+      case StoreCheckStatus.matched:
+        return Icons.verified_rounded;
+      case StoreCheckStatus.notFound:
+        return Icons.schedule_rounded;
+      case StoreCheckStatus.uncertain:
+        return Icons.manage_search_rounded;
+      case StoreCheckStatus.error:
+        return Icons.error_outline_rounded;
+      case StoreCheckStatus.notChecked:
+        return Icons.sync_rounded;
+    }
   }
 
   Future<void> _signOut(BuildContext context) async {
@@ -400,7 +476,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                   color: AppTheme.accentRed.withOpacity(0.15),
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(Icons.logout_rounded, color: AppTheme.accentRed, size: 32),
+                child: const Icon(Icons.logout_rounded,
+                    color: AppTheme.accentRed, size: 32),
               ),
               const SizedBox(height: 16),
               const Text(
@@ -425,7 +502,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                       onPressed: () => Navigator.pop(ctx),
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
                       ),
                       child: const Text('İptal'),
                     ),
@@ -442,10 +520,12 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
                         backgroundColor: AppTheme.accentRed,
                         foregroundColor: Colors.white,
                         padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14)),
                         elevation: 0,
                       ),
-                      child: const Text('Çıkış Yap', style: TextStyle(fontWeight: FontWeight.bold)),
+                      child: const Text('Çıkış Yap',
+                          style: TextStyle(fontWeight: FontWeight.bold)),
                     ),
                   ),
                 ],
@@ -461,7 +541,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       decoration: AppTheme.premiumCardDecoration(
-        glowColor: listing.status == ListingStatus.active ? AppTheme.accentGreen : null,
+        glowColor: listing.status == ListingStatus.active
+            ? AppTheme.accentGreen
+            : null,
       ),
       child: ListTile(
         contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -497,8 +579,9 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
           decoration: BoxDecoration(
             color: (listing.status == ListingStatus.active
-                ? AppTheme.accentGreen
-                : AppTheme.textMuted).withOpacity(0.1),
+                    ? AppTheme.accentGreen
+                    : AppTheme.textMuted)
+                .withOpacity(0.1),
             borderRadius: BorderRadius.circular(8),
           ),
           child: Text(
@@ -562,14 +645,16 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         ),
         subtitle: Text(
           review.status.displayName,
-          style: TextStyle(color: statusColor, fontSize: 12, fontWeight: FontWeight.w500),
+          style: TextStyle(
+              color: statusColor, fontSize: 12, fontWeight: FontWeight.w500),
         ),
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (review.status != ReviewStatus.approved)
               IconButton(
-                icon: const Icon(Icons.delete_outline_rounded, color: AppTheme.accentRed, size: 20),
+                icon: const Icon(Icons.delete_outline_rounded,
+                    color: AppTheme.accentRed, size: 20),
                 onPressed: () => _deleteReview(context, review),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -592,15 +677,19 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
         backgroundColor: AppTheme.surfaceDark,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
         title: const Text('Görevi Sil', style: TextStyle(color: Colors.white)),
-        content: const Text('Bu görevi listenizden tamamen kaldırmak istediğinize emin misiniz?', style: TextStyle(color: AppTheme.textMuted)),
+        content: const Text(
+            'Bu görevi listenizden tamamen kaldırmak istediğinize emin misiniz?',
+            style: TextStyle(color: AppTheme.textMuted)),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('İptal', style: TextStyle(color: AppTheme.textSecondary)),
+            child: const Text('İptal',
+                style: TextStyle(color: AppTheme.textSecondary)),
           ),
           ElevatedButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
+            style:
+                ElevatedButton.styleFrom(backgroundColor: AppTheme.accentRed),
             child: const Text('Sil', style: TextStyle(color: Colors.white)),
           ),
         ],
@@ -613,7 +702,8 @@ class _DashboardScreenState extends ConsumerState<DashboardScreen> {
       await ref.read(databaseServiceProvider).deleteReview(review.id);
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hata: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Hata: $e')));
       }
     }
   }

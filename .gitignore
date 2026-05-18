@@ -4,6 +4,11 @@
 *.pyc
 *.swp
 .DS_Store
+*firebase-adminsdk*.json
+*service-account*.json
+serviceAccount*.json
+tools/store_review_monitor/.env
+tools/store_review_monitor/.venv/
 .atom/
 .buildlog/
 .history

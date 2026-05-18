@@ -163,6 +163,31 @@ class DatabaseService {
     }
   }
 
+  Future<Map<String, dynamic>> triggerStoreReviewMonitor() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) throw Exception("Oturum bulunamadı");
+
+    final idToken = await user.getIdToken();
+    try {
+      final response = await http.post(
+        Uri.parse(
+            '${AppConstants.workerBaseUrl}/api/admin/store-review-monitor'),
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer $idToken',
+        },
+      );
+
+      final respData = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode != 200 || respData['success'] != true) {
+        throw Exception(respData['error'] ?? 'Bilinmeyen sunucu hatası');
+      }
+      return respData;
+    } catch (e) {
+      throw Exception('Store review kontrolü başlatılamadı: $e');
+    }
+  }
+
   // ============ LISTINGS ============
 
   Future<String> createListing(ListingModel listing) async {
@@ -502,6 +527,26 @@ class DatabaseService {
           .where((e) => e.status == ReviewStatus.submitted)
           .toList();
       items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return items;
+    });
+  }
+
+  Stream<List<ReviewModel>> getSubmittedReviewsForAdmin() {
+    return _db.ref().child(AppConstants.reviewsCollection).onValue.map((
+      event,
+    ) {
+      final data = event.snapshot.value as Map<dynamic, dynamic>? ?? {};
+      final items = data.entries
+          .map(
+            (e) => ReviewModel.fromRTDB(
+              e.key.toString(),
+              e.value as Map<dynamic, dynamic>,
+            ),
+          )
+          .where((e) => e.status == ReviewStatus.submitted)
+          .toList();
+      items.sort(
+          (a, b) => b.submittedAtOrCreated.compareTo(a.submittedAtOrCreated));
       return items;
     });
   }

@@ -656,6 +656,11 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
               _buildReviewStatusBadge(review.status),
             ],
           ),
+          if (review.status == ReviewStatus.submitted ||
+              review.storeCheckStatus != StoreCheckStatus.notChecked) ...[
+            const SizedBox(height: 10),
+            _buildStoreCheckCard(review),
+          ],
           // Screenshot Attachment
           if (review.screenshotUrl != null) ...[
             const SizedBox(height: 12),
@@ -842,6 +847,100 @@ class _ListingDetailScreenState extends ConsumerState<ListingDetailScreen> {
             TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
       ),
     );
+  }
+
+  Widget _buildStoreCheckCard(ReviewModel review) {
+    final color = _storeCheckColor(review.storeCheckStatus);
+    final reason = review.storeCheckReason;
+    final rating = review.matchedStoreRating;
+    final userName = review.matchedStoreUserName;
+
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.08),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withOpacity(0.18)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(_storeCheckIcon(review.storeCheckStatus),
+              color: color, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  review.storeCheckStatus.displayName,
+                  style: TextStyle(
+                    color: color,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                if (reason != null && reason.isNotEmpty) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    reason,
+                    style: const TextStyle(
+                      color: AppTheme.textSecondary,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+                if (userName != null || rating != null) ...[
+                  const SizedBox(height: 3),
+                  Text(
+                    [
+                      if (userName != null) userName,
+                      if (rating != null) '$rating yıldız',
+                      if (review.storeCheckScore != null)
+                        'Skor: ${review.storeCheckScore}',
+                    ].join(' · '),
+                    style: const TextStyle(
+                      color: AppTheme.textMuted,
+                      fontSize: 12,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Color _storeCheckColor(StoreCheckStatus status) {
+    switch (status) {
+      case StoreCheckStatus.matched:
+        return AppTheme.accentGreen;
+      case StoreCheckStatus.notFound:
+        return AppTheme.accentAmber;
+      case StoreCheckStatus.uncertain:
+        return AppTheme.accentOrange;
+      case StoreCheckStatus.error:
+        return AppTheme.accentRed;
+      case StoreCheckStatus.notChecked:
+        return AppTheme.textMuted;
+    }
+  }
+
+  IconData _storeCheckIcon(StoreCheckStatus status) {
+    switch (status) {
+      case StoreCheckStatus.matched:
+        return Icons.verified_rounded;
+      case StoreCheckStatus.notFound:
+        return Icons.schedule_rounded;
+      case StoreCheckStatus.uncertain:
+        return Icons.manage_search_rounded;
+      case StoreCheckStatus.error:
+        return Icons.error_outline_rounded;
+      case StoreCheckStatus.notChecked:
+        return Icons.sync_rounded;
+    }
   }
 
   Future<void> _uploadScreenshot(ReviewModel review) async {
