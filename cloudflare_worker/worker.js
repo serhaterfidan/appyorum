@@ -344,41 +344,295 @@ async function handleAdminCompleteWithdrawal(request, env, headers) {
 async function handleAdminStoreReviewMonitor(request, env, headers) {
   await requireAdmin(request, env);
 
-  if (!env.STORE_REVIEW_MONITOR_URL) {
-    return new Response(JSON.stringify({
-      success: false,
-      error: "STORE_REVIEW_MONITOR_URL tanımlı değil. Python monitor servisi deploy edilip worker env/secret olarak eklenmeli.",
-    }), { status: 400, headers });
+  const result = await runStoreReviewMonitor(env);
+  return new Response(JSON.stringify({ success: true, ...result }), { headers });
+}
+
+async function runStoreReviewMonitor(env) {
+  const reviewsRes = await fetch(`${env.FIREBASE_DB_URL}/reviews.json?auth=${env.FIREBASE_SECRET}`);
+  const reviews = await reviewsRes.json();
+  if (!reviews || typeof reviews !== "object") {
+    return { submitted: 0, checked: 0, matched: 0, uncertain: 0, notFound: 0, errors: 0 };
   }
 
-  const monitorSecret = env.STORE_REVIEW_MONITOR_SECRET || "";
-  const monitorRes = await fetch(env.STORE_REVIEW_MONITOR_URL, {
-    method: "POST",
-    headers: {
-      "Content-Type": "application/json",
-      ...(monitorSecret ? { "Authorization": `Bearer ${monitorSecret}` } : {}),
-    },
-    body: JSON.stringify({ source: "admin", requestedAt: Date.now() }),
-  });
+  const submitted = Object.entries(reviews).filter(([, review]) => review && review.status === "submitted");
+  const listingCache = new Map();
+  const storeCache = new Map();
+  const counters = { submitted: submitted.length, checked: 0, matched: 0, uncertain: 0, notFound: 0, errors: 0 };
 
-  const bodyText = await monitorRes.text();
-  let body;
-  try {
-    body = bodyText ? JSON.parse(bodyText) : {};
-  } catch (_) {
-    body = { raw: bodyText };
+  for (const [reviewId, review] of submitted) {
+    try {
+      const listingId = review.listingId;
+      if (!listingId) throw new Error("Review listingId icermiyor");
+
+      if (!listingCache.has(listingId)) {
+        const listingRes = await fetch(`${env.FIREBASE_DB_URL}/listings/${listingId}.json?auth=${env.FIREBASE_SECRET}`);
+        listingCache.set(listingId, await listingRes.json());
+      }
+      const listing = listingCache.get(listingId);
+      if (!listing) throw new Error("Listing bulunamadi");
+
+      const cacheKey = `${listing.platform}:${listing.appUrl}`;
+      if (!storeCache.has(cacheKey)) {
+        if (listing.platform === "googlePlay") {
+          const packageName = extractGooglePackage(listing.appUrl || "");
+          storeCache.set(cacheKey, packageName ? await fetchGooglePlayReviews(packageName, env) : []);
+        } else if (listing.platform === "appStore") {
+          const appId = extractAppStoreId(listing.appUrl || "");
+          storeCache.set(cacheKey, appId ? await fetchAppStoreReviews(appId, env) : []);
+        } else {
+          storeCache.set(cacheKey, []);
+        }
+      }
+
+      const storeReviews = storeCache.get(cacheKey) || [];
+      const best = findBestStoreReviewMatch(review, listing, storeReviews, env);
+      const update = buildStoreCheckUpdate(best, env);
+
+      await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: "PATCH",
+        body: JSON.stringify(update),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      counters.checked++;
+      if (update.storeCheckStatus === "matched") counters.matched++;
+      if (update.storeCheckStatus === "uncertain") counters.uncertain++;
+      if (update.storeCheckStatus === "notFound") counters.notFound++;
+    } catch (error) {
+      counters.errors++;
+      await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
+        method: "PATCH",
+        body: JSON.stringify({
+          storeCheckStatus: "error",
+          storeCheckReason: `Kontrol hatasi: ${error.message}`,
+          lastStoreCheckedAt: Date.now(),
+        }),
+        headers: { "Content-Type": "application/json" },
+      });
+    }
   }
 
-  if (!monitorRes.ok) {
-    return new Response(JSON.stringify({
-      success: false,
-      error: "Store review monitor servisi hata döndü",
-      status: monitorRes.status,
+  return counters;
+}
+
+function buildStoreCheckUpdate(best, env) {
+  const matchThreshold = Number(env.STORE_MATCH_THRESHOLD || 80);
+  const uncertainThreshold = Number(env.STORE_UNCERTAIN_THRESHOLD || 55);
+  const now = Date.now();
+
+  if (!best.review) {
+    return {
+      storeCheckStatus: "notFound",
+      storeCheckScore: 0,
+      storeCheckReason: best.reason || "Magazada public yorum bulunamadi",
+      lastStoreCheckedAt: now,
+    };
+  }
+
+  const status = best.score >= matchThreshold
+    ? "matched"
+    : best.score >= uncertainThreshold
+      ? "uncertain"
+      : "notFound";
+
+  return {
+    storeCheckStatus: status,
+    storeCheckScore: best.score,
+    storeCheckReason: best.reason,
+    matchedStoreReviewId: best.review.reviewId,
+    matchedStoreUserName: best.review.userName,
+    matchedStoreRating: best.review.score,
+    matchedStoreReviewText: best.review.content,
+    lastStoreCheckedAt: now,
+  };
+}
+
+function findBestStoreReviewMatch(review, listing, storeReviews) {
+  if (!storeReviews.length) {
+    return { review: null, score: 0, reason: "Magazada public yorum bulunamadi" };
+  }
+
+  let best = { review: null, score: -1, reason: "" };
+  for (const storeReview of storeReviews) {
+    const scored = scoreStoreReviewCandidate(review, listing, storeReview);
+    if (scored.score > best.score) {
+      best = { review: storeReview, ...scored };
+    }
+  }
+  return best;
+}
+
+function scoreStoreReviewCandidate(review, listing, storeReview) {
+  const minStars = Number(listing.minStars || 4);
+  const submittedAt = Number(review.submittedAt || review.createdAt || 0);
+  const storeAt = Number(storeReview.atMs || 0);
+  const storeScore = Number(storeReview.score || 0);
+
+  const nameScore = Math.max(
+    textSimilarity(review.reviewerName || "", storeReview.userName || ""),
+    textSimilarity(review.platformProfileName || "", storeReview.userName || "")
+  );
+  const ratingScore = storeScore >= minStars ? 25 : 0;
+  const timeScore = storeAt && storeAt >= submittedAt - 2 * 60 * 60 * 1000 ? 20 : 0;
+  const content = normalizeText(storeReview.content || "");
+  const appName = normalizeText(listing.appName || "");
+  let contentScore = content.length >= 12 ? 5 : 0;
+  if (appName.split(" ").some((word) => word.length >= 4 && content.includes(word))) {
+    contentScore += 5;
+  }
+
+  const total = Math.min(100, Math.round(nameScore * 0.5 + ratingScore + timeScore + contentScore));
+  return {
+    score: total,
+    reason: `isim skoru ${nameScore}, ${storeScore} yildiz, ${timeScore ? "zaman uygun" : "zaman belirsiz"}`,
+  };
+}
+
+async function fetchGooglePlayReviews(packageName, env) {
+  const locales = (env.STORE_REVIEW_LOCALES || "tr:tr,tr:us,en:tr,en:us")
+    .split(",")
+    .map((item) => item.trim())
+    .filter(Boolean);
+  const collected = new Map();
+
+  for (const locale of locales) {
+    const [lang, country] = locale.split(":");
+    if (!lang || !country) continue;
+
+    const url = `https://play.google.com/_/PlayStoreUi/data/batchexecute?hl=${encodeURIComponent(lang)}&gl=${encodeURIComponent(country)}`;
+    const body = buildGooglePlayReviewsBody(packageName, 2, 100);
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body,
-    }), { status: 502, headers });
+    });
+    if (!res.ok) continue;
+
+    const text = await res.text();
+    const reviews = parseGooglePlayReviewsResponse(text, locale);
+    for (const review of reviews) {
+      if (review.reviewId) collected.set(review.reviewId, review);
+    }
   }
 
-  return new Response(JSON.stringify({ success: true, body }), { headers });
+  return [...collected.values()];
+}
+
+function buildGooglePlayReviewsBody(appId, sort, count) {
+  const inner = JSON.stringify([
+    null,
+    [2, sort, [count], null, [null, null, null, null, null, null, null, null, null]],
+    [appId, 7],
+  ]);
+  return `f.req=${encodeURIComponent(JSON.stringify([[
+    ["oCPfdb", inner, null, "generic"],
+  ]]))}%0A`;
+}
+
+function parseGooglePlayReviewsResponse(text, locale) {
+  const marker = ")]}'\n\n";
+  const index = text.indexOf(marker);
+  if (index < 0) return [];
+  const outer = JSON.parse(text.slice(index + marker.length));
+  const payload = JSON.parse(outer[0][2]);
+  const items = payload && payload[0] ? payload[0] : [];
+
+  return items.map((item) => ({
+    store: "googlePlay",
+    reviewId: item?.[0],
+    userName: item?.[1]?.[0],
+    score: item?.[2],
+    atMs: item?.[5]?.[0] ? item[5][0] * 1000 : null,
+    content: item?.[4],
+    appVersion: item?.[10],
+    locale,
+  })).filter((item) => item.reviewId);
+}
+
+async function fetchAppStoreReviews(appId, env) {
+  const countries = (env.APP_STORE_COUNTRIES || "tr,us")
+    .split(",")
+    .map((item) => item.trim().toLowerCase())
+    .filter(Boolean);
+  const collected = new Map();
+
+  for (const country of countries) {
+    const url = `https://itunes.apple.com/${country}/rss/customerreviews/id=${encodeURIComponent(appId)}/sortBy=mostRecent/json`;
+    const res = await fetch(url);
+    if (!res.ok) continue;
+    const payload = await res.json();
+    const entries = payload?.feed?.entry ? (Array.isArray(payload.feed.entry) ? payload.feed.entry : [payload.feed.entry]) : [];
+    for (const entry of entries) {
+      const reviewId = entry?.id?.label;
+      const rating = Number(entry?.["im:rating"]?.label || 0);
+      const content = entry?.content?.label;
+      if (!reviewId || !rating || !content) continue;
+      collected.set(reviewId, {
+        store: "appStore",
+        reviewId,
+        userName: entry?.author?.name?.label,
+        score: rating,
+        atMs: entry?.updated?.label ? Date.parse(entry.updated.label) : null,
+        content,
+        locale: country,
+      });
+    }
+  }
+
+  return [...collected.values()];
+}
+
+function extractGooglePackage(appUrl) {
+  try {
+    const url = new URL(appUrl);
+    const id = url.searchParams.get("id");
+    if (id) return id;
+  } catch (_) {}
+  const match = String(appUrl).match(/([a-zA-Z][\w]*(?:\.[a-zA-Z][\w]*){2,})/);
+  return match ? match[1] : null;
+}
+
+function extractAppStoreId(appUrl) {
+  const match = String(appUrl).match(/\/id(\d+)|[?&]id=(\d+)/);
+  return match ? (match[1] || match[2]) : null;
+}
+
+function normalizeText(value) {
+  return String(value || "")
+    .toLocaleLowerCase("tr")
+    .replaceAll("ı", "i")
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .trim();
+}
+
+function textSimilarity(left, right) {
+  const a = normalizeText(left);
+  const b = normalizeText(right);
+  if (!a || !b) return 0;
+  const aWords = new Set(a.split(" ").filter(Boolean));
+  const bWords = new Set(b.split(" ").filter(Boolean));
+  const overlap = [...aWords].filter((word) => bWords.has(word)).length / Math.max(1, Math.min(aWords.size, bWords.size));
+  const ratio = levenshteinRatio(a, b);
+  return Math.round(Math.max(overlap, ratio) * 100);
+}
+
+function levenshteinRatio(a, b) {
+  const rows = a.length + 1;
+  const cols = b.length + 1;
+  const dp = Array.from({ length: rows }, () => Array(cols).fill(0));
+  for (let i = 0; i < rows; i++) dp[i][0] = i;
+  for (let j = 0; j < cols; j++) dp[0][j] = j;
+  for (let i = 1; i < rows; i++) {
+    for (let j = 1; j < cols; j++) {
+      const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+      dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+    }
+  }
+  const distance = dp[a.length][b.length];
+  return 1 - distance / Math.max(a.length, b.length, 1);
 }
 
 async function sendWithdrawalMail(env, { userEmail, amount, address, payoutMethod, ibanFullName, iban, cryptoCurrency = "USDT", cryptoNetwork = "BEP20", cryptoAmountUsdt = null, cryptoRateTry = null }) {
