@@ -365,28 +365,54 @@ async function runStoreReviewMonitor(env) {
   const reviewsRes = await fetch(`${env.FIREBASE_DB_URL}/reviews.json?auth=${env.FIREBASE_SECRET}`);
   const reviews = await reviewsRes.json();
   if (!reviews || typeof reviews !== "object") {
-    return { submitted: 0, checked: 0, matched: 0, uncertain: 0, notFound: 0, errors: 0 };
+    return { submitted: 0, checked: 0, matched: 0, uncertain: 0, notFound: 0, errors: 0, skipped: 0 };
   }
 
-  const submitted = Object.entries(reviews).filter(([, review]) => review && review.status === "submitted");
-  const listingCache = new Map();
+  const now = Date.now();
+  const recheckAfterMs = Number(env.STORE_RECHECK_AFTER_MINUTES || 30) * 60 * 1000;
+  const maxReviewsPerRun = Number(env.STORE_MAX_REVIEWS_PER_RUN || 80);
+  const maxStoreAppsPerRun = Number(env.STORE_MAX_APPS_PER_RUN || 8);
+  const submitted = Object.entries(reviews)
+    .filter(([, review]) => {
+      if (!review || review.status !== "submitted") return false;
+      const lastChecked = Number(review.lastStoreCheckedAt || 0);
+      return !lastChecked || now - lastChecked >= recheckAfterMs;
+    })
+    .sort(([, a], [, b]) => Number(a.lastStoreCheckedAt || a.submittedAt || a.createdAt || 0) - Number(b.lastStoreCheckedAt || b.submittedAt || b.createdAt || 0))
+    .slice(0, maxReviewsPerRun);
+
+  const listingsRes = await fetch(`${env.FIREBASE_DB_URL}/listings.json?auth=${env.FIREBASE_SECRET}`);
+  const listings = await listingsRes.json() || {};
   const storeCache = new Map();
-  const counters = { submitted: submitted.length, checked: 0, matched: 0, uncertain: 0, notFound: 0, errors: 0 };
+  const touchedStoreApps = new Set();
+  const reviewUpdates = {};
+  const counters = {
+    submitted: Object.values(reviews).filter((review) => review && review.status === "submitted").length,
+    eligible: submitted.length,
+    checked: 0,
+    matched: 0,
+    uncertain: 0,
+    notFound: 0,
+    errors: 0,
+    skipped: 0,
+  };
 
   for (const [reviewId, review] of submitted) {
     try {
       const listingId = review.listingId;
       if (!listingId) throw new Error("Review listingId icermiyor");
 
-      if (!listingCache.has(listingId)) {
-        const listingRes = await fetch(`${env.FIREBASE_DB_URL}/listings/${listingId}.json?auth=${env.FIREBASE_SECRET}`);
-        listingCache.set(listingId, await listingRes.json());
-      }
-      const listing = listingCache.get(listingId);
+      const listing = listings[listingId];
       if (!listing) throw new Error("Listing bulunamadi");
 
       const cacheKey = `${listing.platform}:${listing.appUrl}`;
       if (!storeCache.has(cacheKey)) {
+        if (!touchedStoreApps.has(cacheKey) && touchedStoreApps.size >= maxStoreAppsPerRun) {
+          counters.skipped++;
+          continue;
+        }
+        touchedStoreApps.add(cacheKey);
+
         if (listing.platform === "googlePlay") {
           const packageName = extractGooglePackage(listing.appUrl || "");
           storeCache.set(cacheKey, packageName ? await fetchGooglePlayReviews(packageName, env) : []);
@@ -401,12 +427,7 @@ async function runStoreReviewMonitor(env) {
       const storeReviews = storeCache.get(cacheKey) || [];
       const best = findBestStoreReviewMatch(review, listing, storeReviews, env);
       const update = buildStoreCheckUpdate(best, env);
-
-      await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
-        method: "PATCH",
-        body: JSON.stringify(update),
-        headers: { "Content-Type": "application/json" },
-      });
+      addReviewUpdate(reviewUpdates, reviewId, update);
 
       counters.checked++;
       if (update.storeCheckStatus === "matched") counters.matched++;
@@ -414,19 +435,29 @@ async function runStoreReviewMonitor(env) {
       if (update.storeCheckStatus === "notFound") counters.notFound++;
     } catch (error) {
       counters.errors++;
-      await fetch(`${env.FIREBASE_DB_URL}/reviews/${reviewId}.json?auth=${env.FIREBASE_SECRET}`, {
-        method: "PATCH",
-        body: JSON.stringify({
-          storeCheckStatus: "error",
-          storeCheckReason: `Kontrol hatasi: ${error.message}`,
-          lastStoreCheckedAt: Date.now(),
-        }),
-        headers: { "Content-Type": "application/json" },
+      addReviewUpdate(reviewUpdates, reviewId, {
+        storeCheckStatus: "error",
+        storeCheckReason: `Kontrol hatasi: ${error.message}`,
+        lastStoreCheckedAt: Date.now(),
       });
     }
   }
 
+  if (Object.keys(reviewUpdates).length) {
+    await fetch(`${env.FIREBASE_DB_URL}/reviews.json?auth=${env.FIREBASE_SECRET}`, {
+      method: "PATCH",
+      body: JSON.stringify(reviewUpdates),
+      headers: { "Content-Type": "application/json" },
+    });
+  }
+
   return counters;
+}
+
+function addReviewUpdate(target, reviewId, update) {
+  for (const [key, value] of Object.entries(update)) {
+    if (value !== undefined) target[`${reviewId}/${key}`] = value;
+  }
 }
 
 function buildStoreCheckUpdate(best, env) {
