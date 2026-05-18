@@ -180,7 +180,9 @@ class DatabaseService {
 
       final respData = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode != 200 || respData['success'] != true) {
-        throw Exception(respData['error'] ?? 'Bilinmeyen sunucu hatası');
+        throw Exception(respData['error'] ??
+            respData['message'] ??
+            'Bilinmeyen sunucu hatası');
       }
       return respData;
     } catch (e) {

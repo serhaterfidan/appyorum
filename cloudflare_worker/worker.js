@@ -79,7 +79,12 @@ export default {
       // Fallback: If it's not an API request, serve the static Flutter Web app!
       return env.ASSETS.fetch(request);
     } catch (error) {
-      return new Response(JSON.stringify({ status: 'error', message: error.message }), {
+      return new Response(JSON.stringify({
+        success: false,
+        status: 'error',
+        error: error.message || 'Bilinmeyen sunucu hatası',
+        message: error.message || 'Bilinmeyen sunucu hatası',
+      }), {
         status: 500,
         headers
       });
@@ -343,7 +348,14 @@ async function handleAdminCompleteWithdrawal(request, env, headers) {
 }
 
 async function handleAdminStoreReviewMonitor(request, env, headers) {
-  await requireAdmin(request, env);
+  try {
+    await requireAdmin(request, env);
+  } catch (error) {
+    return new Response(JSON.stringify({
+      success: false,
+      error: error.message || "Admin doğrulaması başarısız",
+    }), { status: 403, headers });
+  }
 
   const result = await runStoreReviewMonitor(env);
   return new Response(JSON.stringify({ success: true, ...result }), { headers });
