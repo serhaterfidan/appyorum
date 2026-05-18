@@ -15,6 +15,7 @@ class MainShell extends ConsumerWidget {
     if (location == '/dashboard') return 1;
     if (location == '/wallet') return 2;
     if (location == '/admin') return 3;
+    if (location == '/admin/reviews') return 4;
     return 0;
   }
 
@@ -84,9 +85,16 @@ class MainShell extends ConsumerWidget {
                       if (isAdmin)
                         _DesktopNavItem(
                           icon: Icons.admin_panel_settings_rounded,
-                          label: 'Admin',
+                          label: 'Çekim',
                           isSelected: index == 3,
                           onTap: () => context.go('/admin'),
+                        ),
+                      if (isAdmin)
+                        _DesktopNavItem(
+                          icon: Icons.rate_review_rounded,
+                          label: 'Yorum',
+                          isSelected: index == 4,
+                          onTap: () => context.go('/admin/reviews'),
                         ),
                     ],
                   ),
@@ -156,9 +164,16 @@ class MainShell extends ConsumerWidget {
                         if (isAdmin)
                           _NavItem(
                             icon: Icons.admin_panel_settings_rounded,
-                            label: 'Admin',
+                            label: 'Çekim',
                             isSelected: index == 3,
                             onTap: () => context.go('/admin'),
+                          ),
+                        if (isAdmin)
+                          _NavItem(
+                            icon: Icons.rate_review_rounded,
+                            label: 'Yorum',
+                            isSelected: index == 4,
+                            onTap: () => context.go('/admin/reviews'),
                           ),
                       ],
                     ),
@@ -167,9 +182,8 @@ class MainShell extends ConsumerWidget {
               ),
             ),
           ),
-          floatingActionButton: (index == 0 || index == 1)
-              ? _buildFAB(context)
-              : null,
+          floatingActionButton:
+              (index == 0 || index == 1) ? _buildFAB(context) : null,
         );
       },
     );

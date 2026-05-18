@@ -11,13 +11,14 @@ import '../screens/listing_detail_screen.dart';
 import '../screens/dashboard_screen.dart';
 import '../screens/wallet_screen.dart';
 import '../screens/admin_withdrawals_screen.dart';
+import '../screens/admin_reviews_screen.dart';
 
 class GoRouterRefreshStream extends ChangeNotifier {
   GoRouterRefreshStream(Stream<dynamic> stream) {
     notifyListeners();
     _subscription = stream.asBroadcastStream().listen(
-      (dynamic _) => notifyListeners(),
-    );
+          (dynamic _) => notifyListeners(),
+        );
   }
 
   late final StreamSubscription<dynamic> _subscription;
@@ -77,6 +78,11 @@ final router = GoRouter(
           path: '/admin',
           pageBuilder: (context, state) =>
               const NoTransitionPage(child: AdminWithdrawalsScreen()),
+        ),
+        GoRoute(
+          path: '/admin/reviews',
+          pageBuilder: (context, state) =>
+              const NoTransitionPage(child: AdminReviewsScreen()),
         ),
       ],
     ),
